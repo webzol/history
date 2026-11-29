@@ -58,7 +58,7 @@ Page({
       type,
       pageTitle: title,
       searchPlaceholder,
-      cover: archiveImages.cover(kind, type),
+      cover: archiveImages.banner(kind, type),
       keyword: '',
       shown: [],
       resultCount: 0,

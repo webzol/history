@@ -3,7 +3,7 @@
 //   index-part-NN.json —— 其余行每 200 行一块（NN 与详情分卷号对齐：part NN 的行 = detail NN 的条目）
 //   detail-NN.json —— 详情分卷（布局未变）
 // 经 jsDelivr 分发（testingcf 主域 → gcore 备用域），内存 + 7 天本地缓存。
-// 分块交付同 utils/apkData.js「不断层」：head 首屏先回调，后台 4 并发补齐 part，
+// 分块交付同 utils/apkData.js「不断层」：head 首屏先回调，后台 2 并发补齐 part，
 // 只合并「head + 连续成功前缀」，失败退避重试，每接上一块再回调一次；残缺绝不写全量缓存。
 // 精修 60 件（catalog.js）始终走包内快路径，批量条目走远端。
 const { RELICS, TYPES, ERAS, ERA_MATCH, sourceFor, detailUrls, imagePath } = require('./catalog.js');
@@ -177,7 +177,7 @@ function cateMetaFromRows(rows) {
 }
 
 // head 首屏回调后，后台补齐剩余分块并按序合并（不断层，同 apkData.fetchParts）。
-const PART_CONCURRENCY = 4;
+const PART_CONCURRENCY = 2; // 给首屏缩略图和详情分卷留出请求余量
 const PART_RETRY_DELAYS = [1500, 4000]; // 首轮之后再补两轮，避开 jsDelivr 限流窗口
 
 function assemble(head, cb) {
@@ -185,9 +185,12 @@ function assemble(head, cb) {
     assembling.push(cb);
     return;
   }
-  assembling = [cb];
-
   const { total, step } = head;
+  assembling = {
+    subscribers: [cb],
+    rows: head.rows,
+    info: { partial: true, total, loaded: head.rows.length, head }
+  };
   const idxParts = head.parts - 1; // head 已含前 step 行，part NN 覆盖 [NN*step, (NN+1)*step)
   const rowsByN = new Array(idxParts);
   let list = head.rows;
@@ -204,9 +207,11 @@ function assemble(head, cb) {
       writeCache(FULL_KEY, list); // 全部到齐才写全量缓存（残缺绝不落盘）
     }
     const info = { partial: !complete, total, loaded: list.length, stalled: !!stalled, head };
-    const subs = assembling || [];
+    const current = assembling;
+    current.rows = list;
+    current.info = info;
     if (complete || stalled) assembling = null;
-    subs.forEach((fn) => {
+    current.subscribers.forEach((fn) => {
       if (typeof fn === 'function') fn(list, info);
     });
   };
@@ -265,8 +270,8 @@ function loadIndex(cb) {
     return cb(memory.full, { partial: false, total: memory.full.length, loaded: memory.full.length });
   }
   if (assembling) {
-    assembling.push(cb);
-    return;
+    assembling.subscribers.push(cb);
+    return cb(assembling.rows, assembling.info);
   }
   loadJson(HEAD_FILE, HEAD_URLS, validateHead, (head) => {
     if (!head) return cb(null);
@@ -298,6 +303,7 @@ function loadDetail(id, cb) {
     });
   }
   let settled = false;
+  let detailPending = false;
   const finish = (entry, err) => {
     if (settled) return;
     settled = true;
@@ -310,11 +316,12 @@ function loadDetail(id, cb) {
         material: entry.material, dimensions: entry.dimensions, accession: entry.accession,
         description: entry.description, imageNote: entry.imageNote || '',
         imageRatio: entry.imageRatio, museum, url, rights,
-        image: detailUrls(id)[0], imageThumb: '', template: !!entry.t
+        image: detailUrls(id)[0], imageThumb: thumbFor(id), template: !!entry.t
       }
     });
   };
   loadIndex((rows, info) => {
+    if (settled || detailPending) return;
     if (!rows) return finish(null);
     const pos = rows.findIndex((row) => row.id === id);
     if (pos < 0) {
@@ -327,7 +334,9 @@ function loadDetail(id, cb) {
     const head = memory.files[HEAD_FILE];
     const step = head && head.step ? head.step : STEP_DEFAULT;
     const shard = Math.floor(pos / step);
+    detailPending = true;
     loadJson(`detail-${pad(shard)}.json`, DETAIL_URLS(shard), validateDetail, (data) => {
+      if (!data) return finish(null, { stalled: true });
       const entry = data && data.items[id];
       if (!entry) return finish(null);
       finish(Object.assign({ type: row.type }, entry));

@@ -229,6 +229,15 @@
 .relic-card-pressed { opacity: 0.84; }
 .relic-card .relic-cover { padding-top: 72%; background: #F3EFE6; }
 .relic-thumb { position: absolute; inset: 0; width: 100%; height: 100%; }
+.relic-thumb-empty {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #5F5A52;
+  font-size: calc(22rpx * var(--fs, 1));
+}
 .relic-card-copy { padding: 12rpx 18rpx 14rpx; }
 .relic-name {
   display: -webkit-box;

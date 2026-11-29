@@ -1,4 +1,4 @@
-const { artAsset, nextArt } = require('../../utils/eraImages.js');
+const { artAsset, IMG_BASE, nextArt } = require('../../utils/eraImages.js');
 const hd = require('../../utils/historyData.js');
 const store = require('../../utils/store.js');
 const font = require('../../utils/font.js');
@@ -8,12 +8,12 @@ const fmt = (n) => String(n || 0).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 
 // 朝代卡配图（搜图素材，见 assets/paintings/SOURCES.md）
 const PERIOD_META = {
-  han: { img: artAsset('/assets/paintings/han.jpg'), yearText: '前202–公元9', seal: '汉' },
-  tang: { img: artAsset('/assets/paintings/tang.jpg'), yearText: '618–907', seal: '唐' },
-  song: { img: artAsset('/assets/paintings/song.jpg'), yearText: '960–1127', seal: '宋' },
-  ming: { img: artAsset('/assets/paintings/ming.jpg'), yearText: '1368–1644', seal: '明' },
-  qing: { img: artAsset('/assets/paintings/qing.jpg'), yearText: '1644–1912', seal: '清' },
-  modern: { img: artAsset('/assets/paintings/modern.jpg'), yearText: '1840–1949', seal: '近' }
+  han: { yearText: '前202–公元9', seal: '汉' },
+  tang: { yearText: '618–907', seal: '唐' },
+  song: { yearText: '960–1127', seal: '宋' },
+  ming: { yearText: '1368–1644', seal: '明' },
+  qing: { yearText: '1644–1912', seal: '清' },
+  modern: { yearText: '1840–1949', seal: '近' }
 };
 
 const share = require('../../utils/share.js');
@@ -58,6 +58,8 @@ Page({
         id: item.id,
         name: item.name,
         title: item.title,
+        img: (item.id === 'han' || item.id === 'tang' ? '/assets/discover' : IMG_BASE + '/discover')
+          + '/' + item.id + '-v1.jpg',
         ...PERIOD_META[item.id],
         isModern: item.id === 'modern'
       }));
@@ -82,9 +84,12 @@ Page({
   },
 
   onPeriodImgErr(e) {
-    const { index } = e.currentTarget.dataset;
+    const { index, src: failedSrc } = e.currentTarget.dataset;
     const item = this.data.periods[index];
-    const src = item && nextArt(item.img);
+    if (!item || item.img !== failedSrc) return;
+    const src = item.img.endsWith('-v1.jpg')
+      ? artAsset('/assets/paintings/' + item.id + '.jpg')
+      : nextArt(item.img);
     if (src) this.setData({ [`periods[${index}].img`]: src });
   },
 

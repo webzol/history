@@ -1,7 +1,7 @@
 // 收藏 / 足迹条目解析：type+id → 展示条目（人物/事件/资料库条目）
 const hd = require('./historyData.js');
 const personImageThumb = require('./eraImages.js').personImageThumb;
-const eventImage = require('./eraImages.js').eventImage;
+const eventImageThumb = require('./eraImages.js').eventImageThumb;
 const archiveArt = require('./archiveArt.js');
 const archiveImages = require('./archiveImages.js');
 
@@ -45,7 +45,7 @@ function resolveEntry(x, index) {
       id: ev.id,
       title: ev.title,
       sub: `${ev.yearText} · ${ev.era}`,
-      img: eventImage(ev.id, ev.era),
+      img: eventImageThumb(ev.id, ev.era),
       nav: `/pages/event/event?id=${ev.id}`,
       modern: ev.mode === 'modern'
     };

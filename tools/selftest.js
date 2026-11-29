@@ -552,7 +552,9 @@ console.log('== 数据完整性 ==');
   eq(eraImages.personImage('huo-qubing', '西汉'), artUrl('/assets/personart/huo-qubing.jpg'), '人物配图 · 霍去病用专属图');
   eq(eraImages.personImage('han-wudi', '西汉'), artUrl('/assets/personart/wudi.jpg'), '人物配图 · 汉武帝用专属图');
   eq(eraImages.personImageThumb('zhang-qian', '西汉', 0), artUrl('/assets/personart/zhang-qian.jpg'), '人物小图 · 人物整幅画优先于细部裁切');
-  eq(eraImages.personImageThumb('sima-qian', '西汉', 0), 'https://gcore.jsdelivr.net/gh/webzol/history@main/miniprogram/data/img/persons/sima-qian.jpg', '人物小图 · 司马迁命中远端专属图');
+  const simaThumb = eraImages.personImageThumb('sima-qian', '西汉', 0);
+  ok(simaThumb.endsWith('/list-v1/persons/sima-qian.jpg') && imgOk(simaThumb), '人物小图 · 司马迁命中远端缩略图');
+  ok(eraImages.altArt(simaThumb).endsWith('/data/img/persons/sima-qian.jpg'), '缩略图失败回退现有原画');
   ok(eraImages.altArt('https://gcore.jsdelivr.net/gh/webzol/history@main/miniprogram/data/img/persons/sima-qian.jpg') === 'https://testingcf.jsdelivr.net/gh/webzol/history@main/miniprogram/data/img/persons/sima-qian.jpg', '远端图兜底 · altArt 换备用域名');
   ok(eraImages.altArt('/assets/personart/zhang-qian.jpg') === '' && eraImages.altArt('https://testingcf.jsdelivr.net/gh/webzol/history@main/miniprogram/data/img/persons/sima-qian.jpg') === '', '远端图兜底 · 本地图与已重试图不二次兜底');
   eq(eraImages.personImageThumb('no-such-person', '西汉', 0), artUrl('/assets/thumbs/han-1.jpg'), '人物小图 · 无专属回退朝代细部');
@@ -806,6 +808,11 @@ console.log('== 发现 ==');
   p.data.periods.forEach((item) =>
     ok(imgOk(item.img), `朝代卡有图 ${item.id}`)
   );
+  ok(p.data.periods.slice(0, 2).every(item => item.img.startsWith('/assets/discover/')), '发现首排配图随包');
+  ok(p.data.periods.slice(2).every(item => item.img.includes('/data/img/discover/')), '发现屏外使用专用封面');
+  const third = p.data.periods[2];
+  tap(p, 'onPeriodImgErr', { index: 2, src: third.img });
+  eq(p.data.periods[2].img, artUrl('/assets/paintings/song.jpg'), '发现封面失败回退原画');
   eq(p.data.picks.length, 1, '精选史事只展示一条');
   eq(p.data.picks[0].id, 'yuanmingyuan-1860', '精选条为最新史事');
   eq(p.data.era.title, '盛唐气象', '盛唐长卷');
@@ -876,7 +883,7 @@ console.log('== 我的 ==' );
   ok(p.data.foots.some((x) => x.id === 'su-shi'), '足迹含刚浏览的人物');
   ok(p.data.foots.every((x) => x.when && x.when.length > 0), '足迹带时间');
   ok(p.data.favs.every((x) => x.img && imgOk(x.img)), '收藏条目带配图');
-  eq(p.data.favs.find((x) => x.id === 'xinhai-1911').img, remoteEventImg('xinhai-1911') || artUrl('/assets/thumbs/republic-1.jpg'), '辛亥革命收藏优先专属事件图');
+  ok(p.data.favs.find((x) => x.id === 'xinhai-1911').img.endsWith('/list-v1/events/xinhai-1911.jpg'), '辛亥革命收藏使用事件缩略图');
   ok(p.data.foots.every((x) => x.img && imgOk(x.img)), '足迹条目带配图');
   ok(fs.existsSync(path.join(ROOT, 'assets/avatar-scholar.jpg')), '手绘历史形象头像存在');
 
@@ -984,13 +991,14 @@ console.log('== 收藏与足迹折叠 ==');
   eq(p.data.favCount, 2, '取消后收藏两条');
   eq(p.data.favHasMore, false, '两条收藏不显示查看全部');
 
-  // 返回键：纸捻胶囊 + CSS 笔锋，固定 156×56，不依赖位图比例
+  // 返回键：共享样式提供 156×56 的最小尺寸。
+  const appWxss = fs.readFileSync(path.join(ROOT, 'app.wxss'), 'utf8');
+  ok(/\.back\s*\{[^}]*display:\s*flex[^}]*min-width:\s*156rpx[^}]*min-height:\s*56rpx/.test(appWxss) &&
+    /\.back-hit-pressed\s+\.back\s*\{[^}]*scale\(0\.97\)/.test(appWxss), '全局返回胶囊至少 156×56');
   ['person', 'event', 'period', 'search', 'footprints', 'favorites', 'archive', 'archive-list', 'archive-detail'].forEach((name) => {
     const wxml = fs.readFileSync(path.join(ROOT, 'pages', name, name + '.wxml'), 'utf8');
-    const wxss = fs.readFileSync(path.join(ROOT, 'pages', name, name + '.wxss'), 'utf8');
     ok(wxml.indexOf('back-label') >= 0 && wxml.indexOf('返回') >= 0 && /hover-class="back-(?:hit-)?pressed"/.test(wxml), `${name} 使用返回胶囊`);
     ok(wxml.indexOf('back-chevron') >= 0 && wxml.indexOf('back-shaft') >= 0 && wxml.indexOf('back-arrow') < 0, `${name} 返回箭头由 CSS 绘制`);
-    ok(/\.back\s*\{[^}]*display:\s*flex[^}]*width:\s*156rpx[^}]*height:\s*56rpx/.test(wxss) && /\.back-(?:pressed|hit-pressed\s+\.back)\s*\{[^}]*scale\(0\.97\)/.test(wxss), `${name} 返回胶囊固定 156×56`);
     if (['person', 'event', 'period', 'search'].includes(name)) {
       ok(/class="back-hit" bindtap="goBack" aria-role="button" aria-label="返回上一页"/.test(wxml), `${name} 返回区可被读屏识别为按钮`);
     }
@@ -1051,7 +1059,7 @@ console.log('== 资料库 ==');
   eq(archive.data.groups[0].cover, '/assets/scroll-accent.jpg', '典籍辞条题图');
   eq(archive.data.groups[2].cover, artUrl('/assets/thumbs/ming-2.jpg'), '事件题图');
   tap(archive, 'onGroupCoverErr', { key: 'events', index: 2 });
-  ok(archive.data.rows[2].cover.startsWith('https://cdn.jsdelivr.net/'), '资料库分类题图失败后换备用域名');
+  ok(archive.data.rows[2].cover.startsWith('https://gcore.jsdelivr.net/'), '资料库分类题图失败后换备用域名');
   tap(archive, 'onGroupCoverErr', { key: 'events', index: 2 });
   eq(archive.data.rows[2].cover, '/assets/palace.jpg', '资料库分类题图双域失败显示本地图');
   eq(archive.data.stats.figuresText, '5,242', '首屏人物统计与人物组一致');
@@ -1124,7 +1132,7 @@ console.log('== 资料库 ==');
   ok(!listUrls.some((url) => /\/cards\/12\/00\.json$/.test(url)), '列表首屏不拉详情分卷');
   eq(list.data.loading, false, '资料库列表加载完成');
   eq(list.data.total, 246, '资料库列表总数');
-  eq(list.data.cover, artUrl('/assets/paintings/tang.jpg'), '资料库列表分类题图');
+  ok(list.data.cover.endsWith('/archive-banner-v1/tang.jpg') && imgOk(list.data.cover), '资料库列表使用专用横幅');
   eq(list.data.coverMeta, '246 条', '资料库列表题图显示条数');
   eq(list.data.shown.length, 60, '资料库列表首屏 60 条');
   list.onMore();
@@ -1215,7 +1223,7 @@ console.log('== 资料库 ==');
   ok(storage['shige_apk_v3_cards_12_00_json'], '详情分卷写入本地缓存');
   eq(detail.data.loading, false, '资料库详情加载完成');
   eq(detail.data.item.id, first.id, '资料库详情命中条目');
-  eq(detail.data.cover, artUrl('/assets/paintings/tang.jpg'), '资料详情分类题图');
+  ok(detail.data.cover.endsWith('/archive-banner-v1/tang.jpg') && imgOk(detail.data.cover), '资料详情复用列表横幅');
   ok(detail.data.blocks.length > 0, '资料库详情正文分段');
   ok(detail.data.sections.length >= 4, '名句详情拆出原文/注释/译文/赏析');
   ok(detail.data.sections.some((section) => section.label === '原文'), '名句详情保留原文小标题');
@@ -1547,7 +1555,7 @@ console.log('== 人物详情 ==');
   eq(p.data.seal, '苏', '顶栏小印取自人名首字');
   eq(p.data.headImg, remotePersonImg('su-shi') || artUrl('/assets/paintings/song.jpg'), '人物头卡：苏轼优先专属图，否则宋画');
   eq(p.data.related.map((e) => e.img),
-    p.data.related.map((e) => remoteEventImg(e.id) || artUrl('/assets/paintings/song.jpg')),
+    p.data.related.map((e) => remoteEventImg(e.id).replace('/data/img/', '/data/img/list-v1/') || artUrl('/assets/paintings/song.jpg')),
     '相关史事行图：事件专属图优先，无则朝代画');
 
   p.onLoad({ id: 'lu-xun' });
@@ -2052,7 +2060,12 @@ console.log('== 文物分包 ==');
   eq(storage.shige_relic_index_v1, undefined, 'v1 旧索引缓存加载时整体清理');
   const relicSeen = [];
   relicFresh.loadIndex((rows, info) => {
-    if (rows.length === 600) relicSeen.cacheAt600 = !!storage.shige_relic_index_v2_full;
+    if (rows.length === 600) {
+      relicSeen.cacheAt600 = !!storage.shige_relic_index_v2_full;
+      relicFresh.loadIndex((available) => {
+        if (relicSeen.lateSubscriber === undefined) relicSeen.lateSubscriber = available.length;
+      });
+    }
     relicSeen.push({ len: rows.length, info });
   });
   mockRequest.relicFail = null;
@@ -2065,6 +2078,7 @@ console.log('== 文物分包 ==');
   ok(relicPartial600 && relicPartial600.info.loaded === 600, '进度回调带已载入件数');
   ok(!relicSeen.some((s) => s.len === 800), '绝不交付「part-04 顶上」的开洞数据（800）');
   eq(relicSeen.cacheAt600, false, '残缺目录绝不写全量缓存（partial 交付时点快照）');
+  eq(relicSeen.lateSubscriber, 600, '补齐中的新订阅立即读取已到的连续目录');
   ok(!!storage.shige_relic_index_v2_index_part_01_json, '已到分块各自缓存（补齐可复用）');
   const relicFinal = relicSeen[relicSeen.length - 1];
   eq(relicFinal.len, index.total, '重试补齐 part-03 后交付完整目录（无断层）');
@@ -2096,20 +2110,29 @@ console.log('== 文物分包 ==');
 
   // 列表页：分类首屏（head 计数/封面秒出）→ 分类内网格 → 筛选/分页
   const list = pages['relic-list'];
+  const originalLoadIndex = relicData.loadIndex;
+  relicData.loadIndex = () => {};
+  list.onLoad();
+  eq(list.data.cateCards[0].art, '/relics/assets/catalog-bronze.jpg', '等目录时已显示随包分类封面');
+  eq(list.data.cateCards[0].count, null, '目录未到时件数未知');
+  tap(list, 'openCategory', { kind: 'type', index: 0 });
+  eq(list.data.indexLoading, true, '目录未到时点分类保留加载提示');
+  tap(list, 'backToCate', {});
+  relicData.loadIndex = originalLoadIndex;
   list.onLoad();
   eq(list.data.mode, 'cate', '文物页首屏为分类视图');
   eq(list.data.indexLoading, false, '同步索引桩下加载完成');
   eq(list.data.total, index.total, '分类视图显示全量件数');
   eq(list.data.cateCards.length, 8, '器类卡 8 张');
   eq(list.data.cateCards[0].name, '青铜', '首卡青铜');
-  eq(list.data.cateCards[0].count, undefined, '器类卡不下发件数');
+  eq(list.data.cateCards[0].count, head.typeCounts['青铜'], '器类卡读屏件数来自目录');
   eq(list.data.cateCards[0].art, '/relics/assets/catalog-bronze.jpg', '器类展示本地展台插画');
   eq(list.data.cateCards[0].thumb, relicData.thumbFor(head.typeCovers['青铜']),
     '器类封面与构建端 typeCovers 一致（全量缓存路径行集重算）');
   tap(list, 'switchCateTab', { tab: 'era' });
   eq(list.data.cateCards.length, 13, '时代卡 13 张');
   eq(list.data.cateCards[12].name, '清', '末卡清');
-  eq(list.data.cateCards[12].count, undefined, '时代卡不下发件数');
+  eq(list.data.cateCards[12].count, head.eraCounts['清'], '时代卡读屏件数来自目录');
   eq(list.data.cateCards[0].art, '/relics/assets/catalog-era-neolithic.jpg', '新石器时代使用展台插画');
   eq(list.data.cateCards[12].art, '/relics/assets/catalog-era-qing.jpg', '清代使用展台插画');
   eq(list.data.cateCards[12].thumb, relicData.thumbFor(head.eraCovers['清']), '时代封面取图');
@@ -2245,7 +2268,7 @@ console.log('== 文物分包 ==');
   detail.onImageError();
   eq(detail.data.degraded, true, '降级后不再重复步进');
 
-  // 详情页（批量模板件）：远端分卷解析 + 模板标记 + 无包内缩略图降级
+  // 详情页（批量模板件）：远端分卷解析、模板标记、缩略图接替大图。
   const templateId = firstTemplate.id;
   resetWifiStack();
   detail.onLoad({ id: templateId });
@@ -2257,10 +2280,17 @@ console.log('== 文物分包 ==');
     '旧分卷的末尾说明从简介拆出，正文保留');
   eq(detail.data.relic.title, index.rows.find((row) => row.id === templateId).title, '批量件标题与索引一致');
   eq(detail.data.relic.museum, '克利夫兰艺术博物馆', '批量件馆方');
-  eq(detail.data.relic.imageThumb, '', '批量件无包内缩略图');
+  eq(detail.data.relic.imageThumb, relicData.thumbFor(templateId), '批量件复用网格缩略图');
+  eq(detail.data.imageReady, false, '清晰图就绪前保留缩略图');
+  tap(detail, 'onImageLoad', { src: detail.data.relic.image });
+  eq(detail.data.imageReady, true, '清晰图到达后替换缩略图');
+  detail.onLoad({ id: templateId, thumb: 'alt' });
+  eq(detail.data.relic.imageThumb, relicData.thumbAlt(relicData.thumbFor(templateId)), '复用网格已选备用图域');
   detail.onImageError();
   detail.onImageError();
-  eq(detail.data.degraded, true, '批量件双域失败降级占位');
+  eq(detail.data.degraded, true, '批量件清晰图双域失败保留缩略图');
+  tap(detail, 'onThumbError', { src: detail.data.relic.imageThumb });
+  eq(detail.data.relic.imageThumb, '', '缩略图也受阻后降级占位');
   assertSharePanel(detail, {
     kicker: '文物 · ' + detail.data.relic.period,
     pathTail: 'relic-detail?id=' + templateId

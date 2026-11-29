@@ -1,4 +1,4 @@
-const { artAsset } = require('./eraImages.js');
+const { artAsset, IMG_BASE } = require('./eraImages.js');
 // 资料库分类题图：复用仓库绘画和缩略图，只做分类或栏目题图。
 // 条目本身没有图片字段，避免把某张时代画误配成具体人物/事件配图。
 const GROUP_COVERS = {
@@ -50,4 +50,11 @@ function cover(kind, type) {
   return KIND_COVERS[kind] || FALLBACK;
 }
 
-module.exports = { groupCover, cover };
+function banner(kind, type) {
+  const image = cover(kind, type);
+  return image.startsWith('https://')
+    ? IMG_BASE + '/archive-banner-v1/' + image.slice(image.lastIndexOf('/') + 1)
+    : image;
+}
+
+module.exports = { groupCover, cover, banner };

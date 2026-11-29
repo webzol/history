@@ -32,7 +32,7 @@
         data-id="{{item.id}}"
         bindtap="onPeriod"
       >
-        <image class="dyn-bg" src="{{item.img}}" mode="aspectFill" lazy-load binderror="onPeriodImgErr" data-index="{{index}}"></image>
+        <image class="dyn-bg" src="{{item.img}}" mode="aspectFill" lazy-load="{{index > 1}}" binderror="onPeriodImgErr" data-index="{{index}}" data-src="{{item.img}}"></image>
         <view class="dyn-shade"></view>
         <view class="dyn-copy">
           <text class="dyn-name">{{item.name}}</text>
@@ -47,7 +47,7 @@
       <view class="section-link section-action" bindtap="goTimeband" data-mode="ancient">进时间轴 ›</view>
     </view>
     <view class="era-card" data-mode="ancient" bindtap="goTimeline">
-      <image class="era-bg" src="/assets/tang-bg.jpg" mode="aspectFill"></image>
+      <image class="era-bg" src="/assets/tang-bg.jpg" mode="aspectFill" lazy-load></image>
       <view class="era-shade"></view>
       <view class="era-copy">
         <text class="era-title">{{era.title}}</text>

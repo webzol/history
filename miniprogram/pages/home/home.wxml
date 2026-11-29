@@ -67,7 +67,7 @@
 
     <view class="era-row">
       <view class="era-card" bindtap="onEraTap" aria-role="button" aria-label="{{era.title ? era.title + '，打开古代时间轴' : '打开古代时间轴'}}">
-        <image aria-hidden="true" class="era-bg" src="/assets/tang-bg.jpg" mode="aspectFill"></image>
+        <image aria-hidden="true" class="era-bg" src="/assets/tang-bg.jpg" mode="aspectFill" lazy-load></image>
         <view class="era-shade" aria-hidden="true"></view>
         <text class="era-title">{{era.title}}</text>
         <text class="era-desc">{{era.desc}}</text>

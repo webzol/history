@@ -16,12 +16,13 @@
 .object-cover { margin-top: 24rpx; border-radius: 16rpx 16rpx 0 0; background: #F3EFE6; }
 .object-cover .cover-fade { height: 35rpx; }
 .object-image { position: absolute; inset: 0; width: 100%; height: 100%; }
+.object-image-pending { opacity: 0; }
 .object-image-empty {
+  position: absolute;
+  inset: 0;
   display: flex;
   align-items: center;
   justify-content: center;
-  min-height: 130rpx;
-  margin-top: 24rpx;
   border-radius: 16rpx;
   background: #F3EFE6;
   color: #5F5A52;

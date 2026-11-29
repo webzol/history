@@ -5,7 +5,7 @@ const font = require('../../utils/font.js');
 const qrshare = require('../../utils/qrshare.js');
 const wxacode = require('../../utils/wxacode.js');
 const personImage = require('../../utils/eraImages.js').personImage;
-const eventImage = require('../../utils/eraImages.js').eventImage;
+const eventImageThumb = require('../../utils/eraImages.js').eventImageThumb;
 const { nextArt, FALLBACK } = require('../../utils/eraImages.js');
 
 // 近现代识别色为蓝灰；其余时代走古代赭石色
@@ -59,7 +59,7 @@ Page({
         yearText: event.yearText,
         title: event.title,
         desc: event.desc,
-        img: eventImage(event.id, event.era)
+        img: eventImageThumb(event.id, event.era)
       }));
 
     this.setData({

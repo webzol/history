@@ -139,7 +139,13 @@ function remoteEvent(id) {
 function altArt(src) {
   if (typeof src !== 'string') return '';
   if (src.startsWith(ART_HOST + REPO_PATH + '/assets/')) {
-    return 'https://cdn.jsdelivr.net' + src.slice(ART_HOST.length);
+    return IMG_HOST + src.slice(ART_HOST.length);
+  }
+  if (src.startsWith(IMG_BASE + '/list-v1/')) {
+    return ART_HOST + src.slice(IMG_HOST.length).replace('/data/img/list-v1/', '/data/img/');
+  }
+  if (src.startsWith(IMG_BASE + '/archive-banner-v1/')) {
+    return artAsset('/assets/paintings/' + src.slice(src.lastIndexOf('/') + 1));
   }
   if (src.startsWith(IMG_BASE + '/')) return ART_HOST + src.slice(IMG_HOST.length);
   return '';
@@ -154,16 +160,24 @@ function personImage(id, era) {
 }
 
 function personImageThumb(id, era, index) {
-  // 人物整幅画优先（本地 480×360 > 远端 480×360），细部裁切只是兜底——
+  // 人物整幅画优先，细部裁切只是兜底——
   // 细部是画上抠的局部，可能只有题字/山水碎片，认不出人
-  return PERSON_ART[id] || remotePerson(id) || PERSON_THUMB[id] || personThumb(era, index);
+  return PERSON_ART[id] || listArt(remotePerson(id)) || PERSON_THUMB[id] || personThumb(era, index);
 }
 
 function eventImage(id, era) {
   return EVENT_ART[id] || remoteEvent(id) || eraImage(era);
 }
 
+function listArt(src) {
+  return src && src.replace(IMG_BASE + '/', IMG_BASE + '/list-v1/');
+}
+
+function eventImageThumb(id, era) {
+  return EVENT_ART[id] || listArt(remoteEvent(id)) || eraImage(era);
+}
+
 module.exports = {
   ERA_IMAGES, FALLBACK, THUMB_BASE, THUMB_FALLBACK,
-  EVENT_ART, PERSON_ART, PERSON_THUMB, IMG_BASE, artAsset, eraImage, personThumb, eventImage, personImage, personImageThumb, altArt, nextArt, remotePerson, remoteEvent
+  EVENT_ART, PERSON_ART, PERSON_THUMB, IMG_BASE, artAsset, eraImage, personThumb, eventImage, eventImageThumb, personImage, personImageThumb, altArt, nextArt, remotePerson, remoteEvent
 };

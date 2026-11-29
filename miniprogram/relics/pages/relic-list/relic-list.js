@@ -49,10 +49,12 @@ Page({
     this.matches = [];
     this.cateMeta = null;
     this.rendered = false;
+    this.buildCateCards();
     this.loadCatalog();
   },
 
   onShow() { font.apply(this); },
+  onUnload() { this.requestId += 1; },
 
   // 目录分块加载：head 首屏先出（~19KB），后台补齐 part；每次接上连续前缀都回调。
   loadCatalog() {
@@ -72,7 +74,8 @@ Page({
           if (matchesFilter(rows[i], this.data.typeIndex, this.data.eraIndex)) this.matches.push(rows[i]);
         }
       }
-      if (!this.cateMeta) this.readMeta(info);
+      const hadMeta = !!this.cateMeta;
+      if (!hadMeta) this.readMeta(info);
       const total = (info && info.total) || rows.length;
       const patch = {
         indexLoading: false,
@@ -85,11 +88,11 @@ Page({
       };
       if (this.data.mode === 'cate') {
         // 分类首屏：head 元数据到位即出卡片；补齐回调不重复建卡
-        if (!this.cateBuilt) this.buildCateCards();
+        if (!hadMeta && this.cateMeta) this.updateCateMeta();
         this.setData(patch);
         return;
       }
-      patch.count = this.displayCount(this.data.typeIndex, this.data.eraIndex);
+      patch.count = this.displayCount(this.data.typeIndex, this.data.eraIndex, patch.partial);
       patch.hasMore = this.data.rows.length < this.matches.length;
       if (!this.rendered) {
         this.rendered = true;
@@ -124,21 +127,32 @@ Page({
   },
 
   buildCateCards() {
-    const meta = this.cateMeta;
-    if (!meta) return;
-    this.cateBuilt = true;
     const byType = this.data.cateTab === 'type';
-    const names = byType ? meta.types : meta.eras;
-    const covers = byType ? meta.typeCovers : meta.eraCovers;
+    const names = byType ? TYPES : ERAS;
+    const covers = this.cateMeta && (byType ? this.cateMeta.typeCovers : this.cateMeta.eraCovers);
+    const counts = this.cateMeta && (byType ? this.cateMeta.typeCounts : this.cateMeta.eraCounts);
     const art = byType ? TYPE_ART : ERA_ART;
     this.setData({
-      cateCards: (names || []).map((name) => ({
+      cateCards: names.map((name) => ({
         key: (byType ? 't-' : 'e-') + name,
         name,
         art: art[name] ? `/relics/assets/catalog-${art[name]}.jpg` : '',
-        thumb: covers[name] ? relicData.thumbFor(covers[name]) : ''
+        thumb: covers && covers[name] ? relicData.thumbFor(covers[name]) : '',
+        count: counts ? counts[name] || 0 : null
       }))
     });
+  },
+
+  updateCateMeta() {
+    const byType = this.data.cateTab === 'type';
+    const covers = byType ? this.cateMeta.typeCovers : this.cateMeta.eraCovers;
+    const counts = byType ? this.cateMeta.typeCounts : this.cateMeta.eraCounts;
+    const patch = {};
+    this.data.cateCards.forEach(({ name }, index) => {
+      patch[`cateCards[${index}].count`] = counts[name] || 0;
+      if (covers[name]) patch[`cateCards[${index}].thumb`] = relicData.thumbFor(covers[name]);
+    });
+    this.setData(patch);
   },
 
   switchCateTab(e) {
@@ -158,7 +172,7 @@ Page({
       return;
     }
     const alt = relicData.thumbAlt(card.thumb);
-    if (alt) this.setData({ [`cateCards[${i}].thumb`]: alt });
+    this.setData({ [`cateCards[${i}].thumb`]: alt });
   },
 
   // 分类卡进入网格：设置对应维度，另一维清零
@@ -181,15 +195,13 @@ Page({
       filterSheet: null,
       count: this.displayCount(typeIndex, eraIndex),
       hasMore,
-      indexLoading: false,
-      indexFailed: false,
       ...patch
     });
   },
 
   backToCate() {
     this.setData({ mode: 'cate', typeIndex: 0, eraIndex: 0, gridLabel: '', filterSheet: null });
-    this.buildCateCards(); // 元数据晚到时补建
+    this.buildCateCards();
   },
 
   retryIndex() {
@@ -237,14 +249,13 @@ Page({
     this.matches = this.all.filter(item => matchesFilter(item, typeIndex, eraIndex));
     const { patch, hasMore } = this.appendRows(0);
     this.setData({ typeIndex, eraIndex, filterSheet: null, gridLabel: gridLabel(typeIndex, eraIndex),
-      count: this.displayCount(typeIndex, eraIndex), hasMore,
-      indexLoading: false, indexFailed: false, ...patch });
+      count: this.displayCount(typeIndex, eraIndex), hasMore, ...patch });
   },
 
   // 网格计数：部分索引时用 head 预计数的精确值（该类条目可能还没载入，实际匹配数会虚小），
   // 补齐后 matches 即精确值
-  displayCount(typeIndex, eraIndex) {
-    if (!this.data.partial) return this.matches.length;
+  displayCount(typeIndex, eraIndex, partial = this.data.partial) {
+    if (!partial) return this.matches.length;
     const meta = this.cateMeta;
     if (!meta) return this.matches.length;
     if (typeIndex && eraIndex) {
@@ -271,10 +282,10 @@ Page({
 
   // CDN 缩略图失败换备用域一次
   onThumbError(e) {
-    const i = e.currentTarget.dataset.index;
+    const { index: i, id, src } = e.currentTarget.dataset;
     const row = this.data.rows[i];
-    const alt = relicData.thumbAlt(row && row.thumb);
-    if (alt) this.setData({ [`rows[${i}].thumb`]: alt });
+    if (!row || row.id !== id || row.thumb !== src) return;
+    this.setData({ [`rows[${i}].thumb`]: relicData.thumbAlt(src) });
   },
 
   loadMore() {
@@ -288,7 +299,10 @@ Page({
   onReachBottom() { this.loadMore(); },
 
   openRelic(e) {
-    wx.navigateTo({ url: `${DETAIL_PATH}?id=${encodeURIComponent(e.currentTarget.dataset.id)}` });
+    const { id, index } = e.currentTarget.dataset;
+    const row = this.data.rows[index];
+    const alt = row && row.id === id && row.thumb === relicData.thumbAlt(relicData.thumbFor(id)) && row.thumb;
+    wx.navigateTo({ url: `${DETAIL_PATH}?id=${encodeURIComponent(id)}${alt ? '&thumb=alt' : ''}` });
   },
 
   goBack() {

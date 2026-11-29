@@ -628,6 +628,8 @@
       } else if (node.tag === 'image' && key === 'src') {
         var imagePath = out.replace(/^https:\/\/[^/]+\.jsdelivr\.net\/gh\/webzol\/history@main\/miniprogram\//, '../../miniprogram/');
         el.setAttribute('src', localAssetUrl(imagePath));
+      } else if (node.tag === 'image' && key === 'lazy-load') {
+        el.loading = out === 'true' ? 'lazy' : 'eager';
       } else if (node.tag === 'image' && key === 'mode') {
         // 与小程序 image mode 对齐，避免预览把图片强行填满容器造成“变形”误判
         if (out === 'aspectFit') el.style.objectFit = 'contain';
@@ -655,6 +657,10 @@
           // 网页只模拟事件；真实小程序必须由微信原生授权按钮触发。
           if (key === 'bindagreeprivacyauthorization') privacyNeeded = false;
           if (fn) fn.call(inst, { currentTarget: { dataset: el.__dataset } });
+        });
+      } else if (node.tag === 'image' && (key === 'bindload' || key === 'binderror')) {
+        el.addEventListener(key.slice(4), function () {
+          if (el.isConnected && fn) fn.call(inst, { currentTarget: { dataset: el.__dataset } });
         });
       } else if (node.tag === 'input' && key === 'bindinput') {
         el.addEventListener('input', function (e) {

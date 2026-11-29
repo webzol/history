@@ -144,7 +144,7 @@ Page({
       this.shard = opts.shard || (this.kind.indexOf('poems-') === 0 ? this.type : '');
       this.setData({
         kicker: safeTitle(opts.title, this.fallbackTitle(this.kind, this.type)),
-        cover: archiveImages.cover(this.kind, this.type),
+        cover: archiveImages.banner(this.kind, this.type),
         loading: true,
         error: ''
       });
@@ -245,9 +245,9 @@ Page({
           item.summary !== item.text,
         showMeta: !!item.meta && item.meta !== kicker
       });
-      // 自抓图清单移出主包（jsDelivr 按需加载）：清单未就绪时 art 先为空，
-      // 就绪后（含 onLaunch 预取完成）重算一次，头卡画片补显
+      // 只有可能补显自抓图的条目才加载配图清单。
       const entryId = item.id;
+      if (!archiveArt.needsManifest(this.kind, entryId)) return;
       archiveArt.ensure(() => {
         const art = archiveArt.entryImage(this.kind, entryId);
         if (art && this.data.item && this.data.item.id === entryId && art !== this.data.art) {
