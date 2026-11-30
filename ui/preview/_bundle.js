@@ -4058,6 +4058,7 @@ __register('/relics/catalogRoutes.js', function (require, module, exports) {
 // 由 tools/build_relic_routes.js 生成，数据与 Git 提交绑定。
 module.exports = {
   revision: "0660eeb68ed9f8c53326aee024118ef7d5d28fd4",
+  snapshotRevision: "5acb8c254c9aeb9bbaeb28680075647b1cc48134c69fcf934c3432d70c966299",
   meta: {"v":2,"total":8037,"step":200,"parts":41,"types":["青铜","陶瓷","玉器","书画","雕塑","漆器","玻璃珐琅","其他"],"eras":["新石器时代","二里头文化","商","西周","东周","汉","魏晋南北朝","唐","五代","宋","元","明","清"],"typeCounts":{"青铜":790,"陶瓷":3722,"玉器":1140,"书画":1869,"雕塑":231,"漆器":33,"玻璃珐琅":65,"其他":187},"eraCounts":{"新石器时代":84,"二里头文化":2,"商":138,"西周":91,"东周":256,"汉":504,"魏晋南北朝":195,"唐":417,"五代":18,"宋":733,"元":273,"明":1229,"清":4097},"typeCovers":{"青铜":"cma-1989.150","陶瓷":"cma-1946.238","玉器":"cma-1953.628","书画":"cma-1975.92","雕塑":"cma-1958.102","漆器":"cma-1938.10","玻璃珐琅":"60648","其他":"cma-1942.1080"},"eraCovers":{"新石器时代":"cma-1953.628","二里头文化":"cma-1991.115","商":"cma-1915.630","西周":"42167","东周":"44784","汉":"cma-1986.46.a","魏晋南北朝":"cma-1970.152","唐":"cma-1995.352","五代":"49201","宋":"cma-1959.348","元":"cma-1961.92","明":"42514","清":"cma-1962.223"},"joint":{"青铜":{"新石器时代":1,"二里头文化":1,"商":83,"西周":67,"东周":161,"汉":188,"魏晋南北朝":30,"唐":108,"五代":1,"宋":20,"元":7,"明":65,"清":58},"陶瓷":{"新石器时代":45,"二里头文化":0,"商":10,"西周":2,"东周":30,"汉":212,"魏晋南北朝":98,"唐":235,"五代":10,"宋":412,"元":131,"明":480,"清":2057},"玉器":{"新石器时代":38,"二里头文化":1,"商":42,"西周":21,"东周":46,"汉":73,"魏晋南北朝":2,"唐":9,"五代":0,"宋":33,"元":6,"明":94,"清":775},"书画":{"新石器时代":0,"二里头文化":0,"商":0,"西周":0,"东周":2,"汉":2,"魏晋南北朝":1,"唐":11,"五代":2,"宋":228,"元":120,"明":533,"清":970},"雕塑":{"新石器时代":0,"二里头文化":0,"商":2,"西周":1,"东周":9,"汉":19,"魏晋南北朝":64,"唐":52,"五代":5,"宋":35,"元":5,"明":17,"清":22},"漆器":{"新石器时代":0,"二里头文化":0,"商":0,"西周":0,"东周":2,"汉":9,"魏晋南北朝":0,"唐":0,"五代":0,"宋":2,"元":4,"明":7,"清":9},"玻璃珐琅":{"新石器时代":0,"二里头文化":0,"商":0,"西周":0,"东周":1,"汉":0,"魏晋南北朝":0,"唐":0,"五代":0,"宋":1,"元":0,"明":3,"清":60},"其他":{"新石器时代":0,"二里头文化":0,"商":1,"西周":0,"东周":5,"汉":1,"魏晋南北朝":0,"唐":2,"五代":0,"宋":2,"元":0,"明":30,"清":146}}},
   groups: {
     "1:0": [[0,65],[1,146],[2,118],[3,73],[4,55],[5,65],[6,25],[7,56],[8,43],[9,4],[10,7],[11,3],[12,4],[13,29],[14,23],[15,6],[16,6],[17,7],[19,2],[20,1],[21,2],[22,3],[23,3],[27,2],[29,12],[30,5],[33,3],[34,1],[35,2],[36,3],[38,16]],
@@ -4162,30 +4163,112 @@ module.exports = {
 });
 __register('/relics/relicData.js', function (require, module, exports) {
 const { RELICS, TYPES, ERAS, ERA_MATCH, sourceFor, detailUrls, imagePath } = require('./catalog.js');
-const { revision, meta, groups, locations } = require('./catalogRoutes.js');
+const bundled = require('./catalogRoutes.js');
 
-const BASE = 'https://cdn.jsdelivr.net/gh/webzol/history@' + revision + '/miniprogram/data/relics/';
-const CACHE_PREFIX = 'shige_relic_snapshot_' + revision + '_';
+const BASE = 'https://cdn.jsdelivr.net/gh/webzol/history@';
+const DATA_PATH = '/miniprogram/data/relics/';
+const LIVE_BASE = BASE + 'main' + DATA_PATH;
+const MANIFEST_KEY = 'shige_relic_catalog';
+const CACHE_PREFIX = 'shige_relic_v2_';
+const REFRESH_INTERVAL = 5 * 60 * 1000;
+const FAILED_REFRESH_INTERVAL = 30 * 1000;
+const RELIC_ID = /^(?:\d+|cma-\d{4}\.[0-9a-z.-]+)$/i;
 const CACHE_ORDER = CACHE_PREFIX + 'order';
-const LEGACY_PREFIXES = ['shige_relic_index_', 'shige_relic_det_'];
+const LEGACY_PREFIXES = ['shige_relic_index_', 'shige_relic_det_', 'shige_relic_snapshot_'];
 const LIMIT = 12;
 const TTL = 7 * 24 * 60 * 60 * 1000;
 const curated = new Map(RELICS.map(item => [item.id, item]));
 const memory = new Map();
 const pending = new Map();
+let currentCatalog;
+let refreshListeners;
+let nextRefresh = 0;
+let lastRefreshOK = false;
 
 function cleanupOldCache() {
   try {
     const { keys = [] } = wx.getStorageInfoSync();
     for (const key of keys) {
-      if (LEGACY_PREFIXES.some(prefix => key.startsWith(prefix)) ||
-          (key.startsWith('shige_relic_snapshot_') && !key.startsWith(CACHE_PREFIX))) {
+      if (LEGACY_PREFIXES.some(prefix => key.startsWith(prefix))) {
         try { wx.removeStorageSync(key); } catch (error) { /* 旧缓存清理失败时仍可继续读馆藏 */ }
       }
     }
   } catch (error) { /* 无存储权限时仍可联网 */ }
 }
 cleanupOldCache();
+
+function validManifest(data) {
+  if (!data || data.v !== 1 || !/^[a-f0-9]{64}$/.test(data.revision)) return false;
+  const { meta, groups } = data;
+  if (!meta || !groups || !Number.isSafeInteger(meta.total) || meta.total < 1 ||
+      !Number.isSafeInteger(meta.step) || meta.step < 1 ||
+      meta.parts !== Math.ceil(meta.total / meta.step) ||
+      JSON.stringify(meta.types) !== JSON.stringify(TYPES) ||
+      JSON.stringify(meta.eras) !== JSON.stringify(ERAS) ||
+      !meta.typeCounts || !meta.eraCounts || !meta.typeCovers || !meta.eraCovers || !meta.joint) return false;
+  let total = 0;
+  for (const [typeIndex, type] of ['', ...TYPES].entries()) {
+    for (const [eraIndex, era] of ['', ...ERAS].entries()) {
+      if (!type && !era) continue;
+      const count = type && era ? meta.joint[type]?.[era] : type ? meta.typeCounts[type] : meta.eraCounts[era];
+      const shards = groups[typeIndex + ':' + eraIndex] || [];
+      let previous = -1;
+      let sum = 0;
+      if (!Array.isArray(shards) || !Number.isSafeInteger(count)) return false;
+      for (const part of shards) {
+        if (!Array.isArray(part)) return false;
+        const [shard, size] = part;
+        if (!Number.isSafeInteger(shard) || shard <= previous || shard >= meta.parts ||
+            !Number.isSafeInteger(size) || size < 1 ||
+            size > Math.min(meta.step, meta.total - shard * meta.step)) return false;
+        previous = shard;
+        sum += size;
+      }
+      if (sum !== count) return false;
+      if (type && !era) total += count;
+    }
+  }
+  return total === meta.total;
+}
+
+function readCatalog() {
+  if (!currentCatalog) {
+    let cached;
+    try { cached = wx.getStorageSync(MANIFEST_KEY); } catch (error) { /* 离线时读取随包目录 */ }
+    currentCatalog = validManifest(cached) ? cached : bundled;
+  }
+  return currentCatalog;
+}
+
+function refreshCatalog(callback) {
+  if (refreshListeners) {
+    refreshListeners.push(callback);
+    return;
+  }
+  if (Date.now() < nextRefresh) return callback(readCatalog(), lastRefreshOK);
+  refreshListeners = [callback];
+
+  function finish(data) {
+    lastRefreshOK = validManifest(data);
+    if (lastRefreshOK) {
+      currentCatalog = data;
+      try { wx.setStorageSync(MANIFEST_KEY, data); } catch (error) { /* 内存中仍可使用 */ }
+      nextRefresh = Date.now() + REFRESH_INTERVAL;
+    } else {
+      nextRefresh = Date.now() + FAILED_REFRESH_INTERVAL;
+    }
+    const listeners = refreshListeners;
+    refreshListeners = null;
+    listeners.forEach(listener => listener(readCatalog(), lastRefreshOK));
+  }
+
+  wx.request({
+    url: LIVE_BASE + 'catalog-current.json',
+    timeout: 3500,
+    success: res => finish(res.statusCode === 200 ? res.data : null),
+    fail: () => finish(null)
+  });
+}
 
 function remember(file, data) {
   memory.delete(file);
@@ -4212,28 +4295,31 @@ function writeCache(key, data) {
   } catch (error) { /* 超限时仍可使用内存缓存 */ }
 }
 
-function loadFile(file, validate, callback) {
-  const key = CACHE_PREFIX + file;
-  const cached = memory.get(file) || readCache(key);
+function loadFile(catalog, file, validate, callback) {
+  const key = CACHE_PREFIX + catalog.revision + '_' + file;
+  const cached = memory.get(key) || readCache(key);
   if (cached && validate(cached)) {
-    remember(file, cached);
+    remember(key, cached);
     return callback(cached);
   }
-  if (pending.has(file)) {
-    pending.get(file).push(callback);
+  if (pending.has(key)) {
+    pending.get(key).push(callback);
     return;
   }
-  pending.set(file, [callback]);
+  pending.set(key, [callback]);
 
   function receive(data) {
-    const listeners = pending.get(file);
-    pending.delete(file);
+    const listeners = pending.get(key);
+    pending.delete(key);
     if (data) {
-      remember(file, data);
+      remember(key, data);
       writeCache(key, data);
     }
     listeners.forEach(listener => listener(data));
   }
+
+  const base = catalog === bundled ? BASE + catalog.revision + DATA_PATH :
+    LIVE_BASE + 'snapshots/' + catalog.revision + '/';
 
   function request(retry) {
     function failure() {
@@ -4242,7 +4328,7 @@ function loadFile(file, validate, callback) {
     }
 
     wx.request({
-      url: BASE + file,
+      url: base + file,
       timeout: 5000,
       success(res) {
         if (res.statusCode === 200 && validate(res.data)) receive(res.data);
@@ -4263,7 +4349,8 @@ function eraFor(period) {
   return ERAS.find(era => ERA_MATCH[era].some(alias => period.includes(alias)));
 }
 
-function loadGroup(typeIndex, eraIndex, offset, limit, callback) {
+function loadGroup(catalog, typeIndex, eraIndex, offset, limit, callback) {
+  const { meta, groups } = catalog;
   const type = TYPES[typeIndex - 1];
   const era = ERAS[eraIndex - 1];
   const shards = groups[typeIndex + ':' + eraIndex] || [];
@@ -4280,7 +4367,7 @@ function loadGroup(typeIndex, eraIndex, offset, limit, callback) {
     const [shard, count] = shards[next++];
     const file = shard ? 'index-part-' + padded(shard) + '.json' : 'index-head.json';
     const size = Math.min(meta.step, meta.total - shard * meta.step);
-    loadFile(file, data => data && data.v === 2 && Array.isArray(data.rows) && data.rows.length === size, data => {
+    loadFile(catalog, file, data => data && data.v === 2 && Array.isArray(data.rows) && data.rows.length === size, data => {
       if (!data) return callback(null);
       const matching = data.rows.filter(row => (!type || row.type === type) && (!era || eraFor(row.period) === era));
       if (matching.length !== count) return callback(null);
@@ -4293,11 +4380,12 @@ function loadGroup(typeIndex, eraIndex, offset, limit, callback) {
   loadNext();
 }
 
-function hasRelic(id) {
-  return curated.has(id) || Object.prototype.hasOwnProperty.call(locations, id);
+function isRelicId(id) {
+  return typeof id === 'string' && RELIC_ID.test(id);
 }
 
 function loadDetail(id, callback) {
+  if (!isRelicId(id)) return callback(null);
   const item = curated.get(id);
   if (item) {
     return callback({
@@ -4309,21 +4397,38 @@ function loadDetail(id, callback) {
     });
   }
 
-  if (!hasRelic(id)) return callback(null);
-  const location = locations[id];
-  const shard = Math.floor(location / TYPES.length);
-  const type = TYPES[location % TYPES.length];
-  loadFile('detail-' + padded(shard) + '.json', data => data && data.v === 1 && data.items && Object.prototype.hasOwnProperty.call(data.items, id), data => {
-    const entry = data && Object.prototype.hasOwnProperty.call(data.items, id) && data.items[id];
-    if (!entry) return callback(null, { stalled: true });
-    callback({
-      source: 'remote',
-      relic: {
-        ...entry, id, type, ...sourceFor(id), imageNote: entry.imageNote || '',
-        image: detailUrls(id)[0], imageThumb: thumbFor(id), template: !!entry.t
+  function fromCatalog(catalog, online) {
+    function fromLocations(locations) {
+      if (!locations) return callback(null, { stalled: true });
+      if (!Object.prototype.hasOwnProperty.call(locations, id)) {
+        return callback(null, online ? undefined : { stalled: true });
       }
-    });
-  });
+      const location = locations[id];
+      if (!Number.isSafeInteger(location) || location < 0 || location >= catalog.meta.parts * TYPES.length) {
+        return callback(null, { stalled: true });
+      }
+      const shard = Math.floor(location / TYPES.length);
+      const type = TYPES[location % TYPES.length];
+      loadFile(catalog, 'detail-' + padded(shard) + '.json', data => data && data.v === 1 && data.items, data => {
+        const entry = data && data.items[id];
+        if (!entry) return callback(null, { stalled: true });
+        callback({
+          source: 'remote',
+          relic: {
+            ...entry, id, type, ...sourceFor(id), imageNote: entry.imageNote || '',
+            image: detailUrls(id)[0], imageThumb: thumbFor(id), template: !!entry.t
+          }
+        });
+      });
+    }
+
+    if (catalog === bundled || catalog.revision === bundled.snapshotRevision) return fromLocations(bundled.locations);
+    loadFile(catalog, 'locations.json', data => data && Object.keys(data).length === catalog.meta.total, fromLocations);
+  }
+
+  const catalog = readCatalog();
+  if (catalog === bundled && Object.prototype.hasOwnProperty.call(bundled.locations, id)) return fromCatalog(catalog);
+  refreshCatalog(fromCatalog);
 }
 
 function thumbFor(id) {
@@ -4335,7 +4440,15 @@ function thumbAlt(src) {
   return typeof src === 'string' && src.includes('testingcf.jsdelivr.net') ? src.replace('testingcf', 'gcore') : '';
 }
 
-module.exports = { meta, loadGroup, loadDetail, hasRelic, thumbFor, thumbAlt, _reset: () => memory.clear() };
+module.exports = {
+  readCatalog, refreshCatalog, loadGroup, loadDetail, isRelicId, thumbFor, thumbAlt,
+  _reset() {
+    memory.clear();
+    currentCatalog = null;
+    nextRefresh = 0;
+    lastRefreshOK = false;
+  }
+};
 
 });
 __register('/utils/store.js', function (require, module, exports) {
@@ -9619,7 +9732,7 @@ const relicData = require('../../relicData.js');
 const { ERAS, TYPES, DETAIL_PATH, shareMessage } = require('../../catalog.js');
 
 const PAGE_SIZE = 8;
-const { meta } = relicData;
+const { meta } = relicData.readCatalog();
 const TYPE_OPTIONS = ['全部', ...TYPES];
 const ERA_OPTIONS = ['不限', ...ERAS];
 const TYPE_ART = {
@@ -9662,12 +9775,34 @@ Page('project://relics/pages/relic-list/relic-list.js', {
     this.requestId = (this.requestId || 0) + 1;
     this.windowHeight = wx.getWindowInfo().windowHeight;
     this.scrollTop = 0;
+    this.active = true;
+    this.catalog = relicData.readCatalog();
     this.setData({ mode: 'cate', showBackToTop: false });
     this.buildCateCards();
+    this.checkCatalog();
   },
 
-  onShow() { font.apply(this); },
-  onUnload() { this.requestId += 1; },
+  onShow() {
+    font.apply(this);
+    this.checkCatalog();
+  },
+
+  onUnload() {
+    this.active = false;
+    this.requestId += 1;
+  },
+
+  checkCatalog() {
+    if (this.checkingCatalog) return;
+    this.checkingCatalog = true;
+    relicData.refreshCatalog(catalog => {
+      this.checkingCatalog = false;
+      if (!this.active || this.data.mode !== 'cate' || this.catalog.revision === catalog.revision) return;
+      const previousMeta = this.catalog.meta;
+      this.catalog = catalog;
+      if (JSON.stringify(previousMeta) !== JSON.stringify(catalog.meta)) this.buildCateCards();
+    });
+  },
 
   onPageScroll({ scrollTop }) {
     this.scrollTop = scrollTop;
@@ -9683,12 +9818,15 @@ Page('project://relics/pages/relic-list/relic-list.js', {
   backToTop() { wx.pageScrollTo({ scrollTop: 0, duration: 0 }); },
 
   buildCateCards() {
+    const { meta } = this.catalog;
     const byType = this.data.cateTab === 'type';
     const names = byType ? TYPES : ERAS;
     const covers = byType ? meta.typeCovers : meta.eraCovers;
     const counts = byType ? meta.typeCounts : meta.eraCounts;
     const art = byType ? TYPE_ART : ERA_ART;
     this.setData({
+      total: meta.total,
+      totalText: meta.total.toLocaleString('en-US'),
       cateCards: names.map((name) => ({
         key: (byType ? 't-' : 'e-') + name,
         name,
@@ -9729,6 +9867,7 @@ Page('project://relics/pages/relic-list/relic-list.js', {
 
   enterGrid(typeIndex, eraIndex) {
     this.requestId += 1;
+    const { meta } = this.catalog;
     const type = TYPES[typeIndex - 1];
     const era = ERAS[eraIndex - 1];
     const count = type && era ? meta.joint[type][era] : type ? meta.typeCounts[type] : meta.eraCounts[era];
@@ -9741,6 +9880,7 @@ Page('project://relics/pages/relic-list/relic-list.js', {
 
   backToCate() {
     this.requestId += 1;
+    this.catalog = relicData.readCatalog();
     this.setData({ mode: 'cate', typeIndex: 0, eraIndex: 0, gridLabel: '', filterSheet: null,
       loading: false, failed: false, hasMore: false, rows: [] });
     this.buildCateCards();
@@ -9795,7 +9935,7 @@ Page('project://relics/pages/relic-list/relic-list.js', {
     const offset = this.data.rows.length;
     const requestId = this.requestId;
     this.setData({ loading: true, failed: false });
-    relicData.loadGroup(typeIndex, eraIndex, offset, PAGE_SIZE, rows => {
+    relicData.loadGroup(this.catalog, typeIndex, eraIndex, offset, PAGE_SIZE, rows => {
       if (this.requestId !== requestId) return;
       if (!rows || !rows.length) {
         this.setData({ loading: false, failed: true });
@@ -9974,14 +10114,14 @@ const font = require('../../../utils/font.js');
 const relicData = require('../../relicData.js');
 const { LIST_PATH, DETAIL_PATH } = require('../../catalog.js');
 
-// 旧分享入口：转详情并带 share=1。通过包内定位表判断 ID，详情页负责网络失败及重试。
+// 旧分享入口：转详情并带 share=1。校验 ID 格式后交给详情页识别最新目录，兼容新增藏品。
 Page('project://relics/pages/relic-share/relic-share.js', {
   data: { fontClass: 'm', failed: false },
 
   onLoad(options = {}) {
     font.apply(this);
     const id = options.id;
-    this.nextUrl = relicData.hasRelic(id)
+    this.nextUrl = relicData.isRelicId(id)
       ? `${DETAIL_PATH}?id=${encodeURIComponent(id)}&share=1`
       : LIST_PATH;
   },

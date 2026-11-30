@@ -116,7 +116,7 @@ function main() {
   list.onLoad();
   const cateRequests = requests.length;
   console.log('== 文物列表 ==');
-  console.log(`首屏：${list.data.cateCards.length} 张器类卡，${list.data.total} 件，${Date.now() - t0}ms，setData ${ledger.calls} 次 / ${kb(ledger.bytes)}，数据请求 ${cateRequests} 次`);
+  console.log(`首屏：${list.data.cateCards.length} 张器类卡，${list.data.total} 件，${Date.now() - t0}ms，setData ${ledger.calls} 次 / ${kb(ledger.bytes)}，后台清单请求 ${cateRequests} 次`);
   const beforeGrid = ledger.calls;
   const beforeGridBytes = ledger.bytes;
   list.enterGrid(1, 0);

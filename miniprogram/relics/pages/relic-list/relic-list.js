@@ -4,7 +4,7 @@ const relicData = require('../../relicData.js');
 const { ERAS, TYPES, DETAIL_PATH, shareMessage } = require('../../catalog.js');
 
 const PAGE_SIZE = 8;
-const { meta } = relicData;
+const { meta } = relicData.readCatalog();
 const TYPE_OPTIONS = ['全部', ...TYPES];
 const ERA_OPTIONS = ['不限', ...ERAS];
 const TYPE_ART = {
@@ -47,12 +47,34 @@ Page({
     this.requestId = (this.requestId || 0) + 1;
     this.windowHeight = wx.getWindowInfo().windowHeight;
     this.scrollTop = 0;
+    this.active = true;
+    this.catalog = relicData.readCatalog();
     this.setData({ mode: 'cate', showBackToTop: false });
     this.buildCateCards();
+    this.checkCatalog();
   },
 
-  onShow() { font.apply(this); },
-  onUnload() { this.requestId += 1; },
+  onShow() {
+    font.apply(this);
+    this.checkCatalog();
+  },
+
+  onUnload() {
+    this.active = false;
+    this.requestId += 1;
+  },
+
+  checkCatalog() {
+    if (this.checkingCatalog) return;
+    this.checkingCatalog = true;
+    relicData.refreshCatalog(catalog => {
+      this.checkingCatalog = false;
+      if (!this.active || this.data.mode !== 'cate' || this.catalog.revision === catalog.revision) return;
+      const previousMeta = this.catalog.meta;
+      this.catalog = catalog;
+      if (JSON.stringify(previousMeta) !== JSON.stringify(catalog.meta)) this.buildCateCards();
+    });
+  },
 
   onPageScroll({ scrollTop }) {
     this.scrollTop = scrollTop;
@@ -68,12 +90,15 @@ Page({
   backToTop() { wx.pageScrollTo({ scrollTop: 0, duration: 0 }); },
 
   buildCateCards() {
+    const { meta } = this.catalog;
     const byType = this.data.cateTab === 'type';
     const names = byType ? TYPES : ERAS;
     const covers = byType ? meta.typeCovers : meta.eraCovers;
     const counts = byType ? meta.typeCounts : meta.eraCounts;
     const art = byType ? TYPE_ART : ERA_ART;
     this.setData({
+      total: meta.total,
+      totalText: meta.total.toLocaleString('en-US'),
       cateCards: names.map((name) => ({
         key: (byType ? 't-' : 'e-') + name,
         name,
@@ -114,6 +139,7 @@ Page({
 
   enterGrid(typeIndex, eraIndex) {
     this.requestId += 1;
+    const { meta } = this.catalog;
     const type = TYPES[typeIndex - 1];
     const era = ERAS[eraIndex - 1];
     const count = type && era ? meta.joint[type][era] : type ? meta.typeCounts[type] : meta.eraCounts[era];
@@ -126,6 +152,7 @@ Page({
 
   backToCate() {
     this.requestId += 1;
+    this.catalog = relicData.readCatalog();
     this.setData({ mode: 'cate', typeIndex: 0, eraIndex: 0, gridLabel: '', filterSheet: null,
       loading: false, failed: false, hasMore: false, rows: [] });
     this.buildCateCards();
@@ -180,7 +207,7 @@ Page({
     const offset = this.data.rows.length;
     const requestId = this.requestId;
     this.setData({ loading: true, failed: false });
-    relicData.loadGroup(typeIndex, eraIndex, offset, PAGE_SIZE, rows => {
+    relicData.loadGroup(this.catalog, typeIndex, eraIndex, offset, PAGE_SIZE, rows => {
       if (this.requestId !== requestId) return;
       if (!rows || !rows.length) {
         this.setData({ loading: false, failed: true });

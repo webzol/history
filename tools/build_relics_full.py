@@ -747,6 +747,7 @@ def main():
     (ROOT / "docs" / "relic-sources.json").write_text(
         json.dumps(doc, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print("relic-sources.json 已重写（精修 + 批量段）")
+    subprocess.run(["node", str(ROOT / "tools" / "build_relic_routes.js"), "--publish"], cwd=ROOT, check=True)
 
 
 if __name__ == "__main__":

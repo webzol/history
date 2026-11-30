@@ -129,7 +129,7 @@ const wxLog = [];
 let pendingModal = null;    // 最近一次 showModal(opts)
 let pendingSheet = null;    // 最近一次 showActionSheet(opts)
 const storage = {};
-const mockRequest = { payload: null, today: null, apkFail: null, relicFail: null, wxacodeIdx: null }; // wx.request 白名单桩载荷（jsDelivr / 60s 分流）；apkFail(rel)/relicFail(rel) 返回 true 则该资料库/文物请求失败；wxacodeIdx 为太阳码 idx 清单桩
+const mockRequest = { payload: null, today: null, apkFail: null, relicFail: null, relicFiles: null, wxacodeIdx: null }; // wx.request 白名单桩载荷（jsDelivr / 60s 分流）；apkFail(rel)/relicFail(rel) 返回 true 则该资料库/文物请求失败；wxacodeIdx 为太阳码 idx 清单桩
 let storageCleared = 0;
 
 function route(kind, url, rest) {
@@ -231,7 +231,11 @@ const wx = {
     }
     if (opts.url.indexOf('/data/relics/') >= 0) {
       const rel = opts.url.split('/data/relics/')[1];
-      if (mockRequest.relicFail && mockRequest.relicFail(rel)) {
+      if (mockRequest.relicFiles && Object.hasOwn(mockRequest.relicFiles, rel)) {
+        opts.success({ data: mockRequest.relicFiles[rel], statusCode: 200 });
+        return;
+      }
+      if (rel === 'catalog-current.json' || (mockRequest.relicFail && mockRequest.relicFail(rel))) {
         if (opts.fail) opts.fail(new Error('mock relic fail'));
         return;
       }
@@ -2078,7 +2082,7 @@ console.log('== 文物分包 ==');
   const list = pages['relic-list'];
   list.onLoad();
   eq(list.data.mode, 'cate', '文物页首屏为分类视图');
-  eq(list.data.loading, false, '分类首屏无需等待索引');
+  eq(list.data.loading, false, '分类首屏无需等待在线清单');
   eq(list.data.total, index.total, '分类视图显示全量件数');
   eq(list.data.cateCards.length, 8, '器类卡 8 张');
   eq(list.data.cateCards[0].name, '青铜', '首卡青铜');
@@ -2174,7 +2178,7 @@ console.log('== 文物分包 ==');
   // 弱网时分类总量仍可见，网格失败可重试
   resetWifiStack();
   relicData._reset();
-  Object.keys(storage).filter(k => k.startsWith('shige_relic_snapshot_')).forEach(k => delete storage[k]);
+  Object.keys(storage).filter(k => k.startsWith('shige_relic_v2_')).forEach(k => delete storage[k]);
   const pageStalledTimeout = global.setTimeout;
   global.setTimeout = (fn) => { fn(); return 0; };
   mockRequest.relicFail = (rel) => rel.startsWith('index-');
@@ -2272,7 +2276,7 @@ console.log('== 文物分包 ==');
   // 冷启动深部详情直接请求分卷，失败可以重试
   resetWifiStack();
   relicData._reset();
-  Object.keys(storage).filter(k => k.startsWith('shige_relic_snapshot_')).forEach(k => delete storage[k]);
+  Object.keys(storage).filter(k => k.startsWith('shige_relic_v2_')).forEach(k => delete storage[k]);
   const deepBulkId = index.rows[index.rows.length - 2].id;
   const request = wx.request;
   const pendingRequests = [];
@@ -2288,7 +2292,7 @@ console.log('== 文物分包 ==');
   } finally {
     wx.request = request;
     relicData._reset();
-    Object.keys(storage).filter(k => k.startsWith('shige_relic_snapshot_')).forEach(k => delete storage[k]);
+    Object.keys(storage).filter(k => k.startsWith('shige_relic_v2_')).forEach(k => delete storage[k]);
   }
   const detailStalledTimeout = global.setTimeout;
   global.setTimeout = (fn) => { fn(); return 0; };
@@ -2338,6 +2342,65 @@ console.log('== 文物分包 ==');
   share.onLoad({ id: bulkShareId });
   share.onReady();
   eq(last('redirectTo').url, '/relics/pages/relic-detail/relic-detail?id=' + encodeURIComponent(bulkShareId) + '&share=1', '旧分享页批量条目转详情');
+
+  // 在线采集新增一件后，同步总数、分类和新增藏品详情。
+  const directory = path.join(ROOT, 'data', 'relics');
+  const live = JSON.parse(fs.readFileSync(path.join(directory, 'catalog-current.json'), 'utf8'));
+  const published = live.revision;
+  live.revision = 'a'.repeat(64);
+  const newId = '999999999';
+  const shard = head.parts - 1;
+  const suffix = String(shard).padStart(2, '0');
+  const oldPath = 'snapshots/' + published + '/';
+  const newPath = 'snapshots/' + live.revision + '/';
+  const readLive = name => JSON.parse(fs.readFileSync(path.join(directory, oldPath + name), 'utf8'));
+  const indexFile = 'index-part-' + suffix + '.json';
+  const detailFile = 'detail-' + suffix + '.json';
+  const lastPart = readLive(indexFile);
+  const lastDetail = readLive(detailFile);
+  const locations = readLive('locations.json');
+  const original = lastPart.rows.at(-1);
+  const newRow = { ...original, id: newId, title: '新增模拟藏品' };
+  lastPart.rows.push(newRow);
+  lastDetail.items[newId] = { ...lastDetail.items[original.id], title: newRow.title };
+  locations[newId] = locations[original.id];
+  const type = newRow.type;
+  const era = eraOf(newRow.period);
+  const typeIndex = catalog.TYPES.indexOf(type) + 1;
+  const eraIndex = catalog.ERAS.indexOf(era) + 1;
+  live.meta.total += 1;
+  live.meta.typeCounts[type] += 1;
+  live.meta.eraCounts[era] += 1;
+  live.meta.joint[type][era] += 1;
+  for (const key of [typeIndex + ':0', '0:' + eraIndex, typeIndex + ':' + eraIndex]) {
+    live.groups[key].at(-1)[1] += 1;
+  }
+
+  relicData._reset();
+  mockRequest.relicFiles = {
+    'catalog-current.json': live,
+    [newPath + indexFile]: lastPart,
+    [newPath + detailFile]: lastDetail,
+    [newPath + 'locations.json']: locations
+  };
+  list.onLoad();
+  eq(list.data.total, index.total + 1, '采集新增一件后馆藏总数自动更新');
+  eq(list.data.totalText, (index.total + 1).toLocaleString('en-US'), '总数保留千分位格式');
+  eq(list.catalog.revision, live.revision, '列表锁定新版本目录');
+  tap(list, 'openCategory', { kind: 'type', index: typeIndex - 1 });
+  eq(list.data.count, head.typeCounts[type] + 1, '分类计数与新总数同步');
+  let tailRows;
+  relicData.loadGroup(list.catalog, typeIndex, eraIndex, live.meta.joint[type][era] - 1, 1, rows => { tailRows = rows; });
+  eq(tailRows[0]?.id, newId, '新版本分类列表可读新增藏品');
+  detail.onLoad({ id: newId });
+  eq(detail.data.relic?.title, newRow.title, '新增藏品分享直达能从同版分卷识别');
+  mockRequest.relicFiles = { 'catalog-current.json': { ...live, meta: { ...live.meta, total: 1 } } };
+  relicData._reset();
+  list.onLoad();
+  eq(list.data.total, index.total + 1, '在线版本的计数不一致时保留上次成功目录');
+  mockRequest.relicFiles = null;
+  delete storage.shige_relic_catalog;
+  relicData._reset();
 
   // 首页入口
   resetWifiStack();
