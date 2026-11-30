@@ -332,9 +332,9 @@ def translate_title(en):
     return ""
 
 
-def zh_date(en, begin, end):
+def zh_date(en, unknown):
     if not en:
-        return year_bucket(begin, end)[1] + "藏品"
+        return unknown
     s = str(en).strip()
     s = re.sub(r"\bB\.C\.(?:E\.)?", "BC", s, flags=re.I)
     s = re.sub(r"\bC\.E\.", "CE", s, flags=re.I)
@@ -400,7 +400,7 @@ def zh_date(en, begin, end):
     s = re.sub(r"\b[a-z]+\b", "", s, flags=re.I)
     if re.search(r"\d", s):
         s = "公元" + s
-    return re.sub(r"\s+", " ", s).strip(" .;-–") or year_bucket(begin, end)[1] + "藏品"
+    return re.sub(r"\s+", " ", s).strip(" .;-–") or unknown
 
 
 DIM_LABELS = {"overall": "通", "diameter": "直径", "diam": "直径", "height": "高",
@@ -544,9 +544,9 @@ def main():
     curated_out = subprocess.check_output([
         "node", "-e",
         "const c=require('./miniprogram/relics/catalog.js');"
-        "process.stdout.write(JSON.stringify(c.RELICS))"
+        "process.stdout.write(JSON.stringify([c.RELICS,c.RELIC_DATE_OVERRIDES,c.UNKNOWN_RELIC_DATE]))"
     ], cwd=str(ROOT), text=True, encoding="utf-8")
-    curated = json.loads(curated_out)
+    curated, date_overrides, unknown_date = json.loads(curated_out)
     curated_ids = {r["id"] for r in curated}
 
     cma_rows = json.loads((ROOT / "tmp" / "relic-discovery" / "cma.json").read_text(encoding="utf-8"))
@@ -591,7 +591,7 @@ def main():
         category = CATEGORY.get(r["type"], "其他")
         museum_name = MET_MUSEUM.get(r.get("museum") or "cma", "克利夫兰艺术博物馆")
         _, period_head = period_of(r)
-        date_zh = zh_date(r.get("date"), r.get("begin") or 0, r.get("end") or 0)
+        date_zh = date_overrides.get(r["id"]) or zh_date(r.get("date"), unknown_date)
         title = (r.get("titleZh") or "").strip()
         if title:
             title = t2s(title, "zh-cn").strip()
@@ -604,8 +604,9 @@ def main():
         material = zh_material(r, category)
         dims = zh_dimensions(r.get("dimensions"))
         desc = (
-            f"{museum_name}藏{period_head}遗珍。年代：{date_zh}。"
-            f"材质：{material}。"
+            f"{museum_name}藏{period_head}遗珍。"
+            + (f"{unknown_date}。" if date_zh == unknown_date else f"年代：{date_zh}。")
+            + f"材质：{material}。"
             + (f"尺寸：{dims}。" if dims else "")
             + f"馆藏号 {r['accession']}。条目按馆方开放数据生成，未经史实审校。"
         )
@@ -719,8 +720,8 @@ def main():
 
     existing = json.loads((ROOT / "docs" / "relic-sources.json").read_text(encoding="utf-8"))
     curated_sources = existing["curated"] if isinstance(existing, dict) else existing
-    bulk_cma = [r for r in bulk if (r.get("museum") or "cma") != "met"]
-    bulk_met = [r for r in bulk if (r.get("museum") or "cma") == "met"]
+    bulk_cma = [r for r in bulk if r["id"] in details and (r.get("museum") or "cma") != "met"]
+    bulk_met = [r for r in bulk if r["id"] in details and (r.get("museum") or "cma") == "met"]
     doc = {
         "curated": curated_sources,
         "bulk": {

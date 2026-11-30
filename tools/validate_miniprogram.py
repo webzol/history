@@ -362,6 +362,10 @@ def check_relic_shards(curated_ratio):
             errors.append(f"relics {relic_id}: imageRatio {entry.get('imageRatio')} 与详情图实际 {actual} 不符")
         if entry.get("t") and len(entry.get("description") or "") < 30:
             errors.append(f"relics {relic_id}: 模板简介过短")
+        if entry.get("t"):
+            date = entry.get("date")
+            if not isinstance(date, str) or not date.strip() or date.endswith("藏品"):
+                errors.append(f"relics {relic_id}: 年代必须保留馆方记载或标为年代未详")
     return errors
 
 

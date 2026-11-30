@@ -2111,6 +2111,15 @@ console.log('== 文物分包 ==');
   ok(templateCount >= 1900, '模板条目 ' + templateCount + ' 件 ≥ 1900');
   eq(relicData.thumbFor('44757'), '/relics/assets/thumb-44757.jpg', '精修缩略图走包内');
   const firstTemplate = index.rows.find((row) => detailMemo[row.id] && detailMemo[row.id].t);
+  const oldRelicDate = {
+    t: 1, date: '清藏品', description: '年代：清藏品。材质：青铜。'
+  };
+  eq(catalog.normalizeRelicDate('44395', oldRelicDate).date,
+    '新石器时代至明代（1368–1644年）', '已核对藏品使用馆方年代范围');
+  eq(catalog.normalizeRelicDate('42749', oldRelicDate),
+    { ...oldRelicDate, date: '年代未详', description: '年代未详。材质：青铜。' },
+    '旧详情缓存缺少可靠年代时同步修正年代与简介');
+  eq(detailMemo['44395']?.date, '新石器时代至明代（1368–1644年）', '在线数据包含已核对年代');
   ok(relicData.thumbFor(firstTemplate.id).indexOf('https://testingcf.jsdelivr.net') === 0,
     '批量缩略图走 CDN');
   ok(relicData.thumbAlt('https://testingcf.jsdelivr.net/x.jpg').indexOf('gcore') >= 0

@@ -485,7 +485,7 @@
     "cma": {
       "museum": "克利夫兰艺术博物馆",
       "license": "CC0",
-      "count": 1944,
+      "count": 1943,
       "api": "https://openaccess-api.clevelandart.org/api/artworks/",
       "query": "department=Chinese Art&cc0=1&has_image=1（creation_date_latest ≤ 1911）",
       "pulledAt": "2026-11-28",
@@ -494,7 +494,7 @@
     "met": {
       "museum": "大都会艺术博物馆",
       "license": "CC0 1.0（Open Access 公有领域）",
-      "count": 6037,
+      "count": 6034,
       "api": "https://collectionapi.metmuseum.org/public/collection/v1/objects/",
       "query": "departmentId=6（Asian Art）+ hasImages + artistOrCulture=China + isPublicDomain（objectEndDate ≤ 1911）",
       "pulledAt": "2026-11-29",

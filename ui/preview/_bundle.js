@@ -4042,6 +4042,21 @@ function sourceFor(id) {
 const LIST_PATH = '/relics/pages/relic-list/relic-list';
 const DETAIL_PATH = '/relics/pages/relic-detail/relic-detail';
 
+// 馆方记录的 Period，来源是大都会藏品页 44395。
+const RELIC_DATE_OVERRIDES = { '44395': '新石器时代至明代（1368–1644年）' };
+const UNKNOWN_RELIC_DATE = '年代未详';
+
+function normalizeRelicDate(id, entry) {
+  if (!entry.t) return entry;
+  const date = RELIC_DATE_OVERRIDES[id] ||
+    (typeof entry.date === 'string' && entry.date.trim() && !entry.date.endsWith('藏品')
+      ? entry.date : UNKNOWN_RELIC_DATE);
+  if (date === entry.date) return entry;
+  const sentence = date === UNKNOWN_RELIC_DATE ? date + '。' : '年代：' + date + '。';
+  const description = (entry.description || '').replace('年代：' + entry.date + '。', sentence);
+  return { ...entry, date, description };
+}
+
 function detailPath(id, route) {
   const path = `${DETAIL_PATH}?id=${encodeURIComponent(id)}`;
   return route ? `${path}&revision=${route.revision}&location=${route.location}` : path;
@@ -4056,7 +4071,7 @@ function shareMessage(relic, route) {
   };
 }
 
-module.exports = { TYPES, ERAS, ERA_MATCH, RELICS, LIST_PATH, DETAIL_PATH, DETAIL_HOSTS, imagePath, detailUrls, sourceFor, detailPath, shareMessage };
+module.exports = { TYPES, ERAS, ERA_MATCH, RELICS, LIST_PATH, DETAIL_PATH, DETAIL_HOSTS, imagePath, detailUrls, sourceFor, detailPath, shareMessage, RELIC_DATE_OVERRIDES, UNKNOWN_RELIC_DATE, normalizeRelicDate };
 
 });
 __register('/relics/catalogRoutes.js', function (require, module, exports) {
@@ -4167,7 +4182,7 @@ module.exports = {
 
 });
 __register('/relics/relicData.js', function (require, module, exports) {
-const { RELICS, TYPES, ERAS, ERA_MATCH, sourceFor, detailUrls, imagePath } = require('./catalog.js');
+const { RELICS, TYPES, ERAS, ERA_MATCH, sourceFor, detailUrls, imagePath, normalizeRelicDate } = require('./catalog.js');
 const bundled = require('./catalogRoutes.js');
 
 const BASE = 'https://cdn.jsdelivr.net/gh/webzol/history@';
@@ -4437,7 +4452,7 @@ function loadDetail(id, callback, hint = {}) {
         source: 'remote',
         route: detailRoute(catalog, location),
         relic: {
-          ...entry, id, type, ...sourceFor(id), imageNote: entry.imageNote || '',
+          ...normalizeRelicDate(id, entry), id, type, ...sourceFor(id), imageNote: entry.imageNote || '',
           image: detailUrls(id)[0], imageThumb: thumbFor(id), template: !!entry.t
         }
       });

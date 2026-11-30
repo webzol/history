@@ -1,4 +1,4 @@
-const { RELICS, TYPES, ERAS, ERA_MATCH, sourceFor, detailUrls, imagePath } = require('./catalog.js');
+const { RELICS, TYPES, ERAS, ERA_MATCH, sourceFor, detailUrls, imagePath, normalizeRelicDate } = require('./catalog.js');
 const bundled = require('./catalogRoutes.js');
 
 const BASE = 'https://cdn.jsdelivr.net/gh/webzol/history@';
@@ -268,7 +268,7 @@ function loadDetail(id, callback, hint = {}) {
         source: 'remote',
         route: detailRoute(catalog, location),
         relic: {
-          ...entry, id, type, ...sourceFor(id), imageNote: entry.imageNote || '',
+          ...normalizeRelicDate(id, entry), id, type, ...sourceFor(id), imageNote: entry.imageNote || '',
           image: detailUrls(id)[0], imageThumb: thumbFor(id), template: !!entry.t
         }
       });
