@@ -1211,6 +1211,44 @@ console.log('== 资料库 ==');
   );
   ok(seen[seen.length - 1].items.every((x) => x.id), '完整索引条目全部规范化');
 
+  const originalApkRequest = wx.request;
+  const savedApkStorage = { ...storage };
+  const savedApkModule = require.cache[require.resolve(apkPath)];
+  try {
+    for (const kind of ['figures', 'wars']) {
+      const rel = kind + '/';
+      delete require.cache[require.resolve(apkPath)];
+      const freshApk = require(apkPath);
+      Object.keys(storage).filter(key => key.startsWith('shige_apk_v3_' + kind + '_'))
+        .forEach(key => delete storage[key]);
+      const requests = [];
+      const updates = [];
+      wx.request = opts => {
+        const file = opts.url.split('/data/apk/')[1];
+        requests.push(file);
+        if (file === rel + 'part-1.json') {
+          opts.success({ statusCode: 403, data: 'Package size exceeded the configured limit of 50 MB.' });
+          return;
+        }
+        originalApkRequest.call(wx, opts);
+      };
+      freshApk.load(kind, '', (err, items, info) => updates.push({ err, items, info }));
+      const full = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'apk', kind, 'index.json'), 'utf8'));
+      eq(requests, [rel + 'head.json', rel + 'part-1.json', rel + 'index.json'],
+        kind + ' 遭遇 CDN 容量限制时直接回退且停止发起剩余分片');
+      eq(updates.map(update => update.items.length), [200, full.length], kind + ' 首屏后交付完整索引');
+      eq(updates[1].items.map(item => item.id), full.map(row => row[0]), kind + ' 回退保留完整目录顺序');
+      eq(storage['shige_apk_v3_' + kind + '_index_json'].items.length, full.length,
+        kind + ' 仅写入经过校验的完整目录');
+    }
+  } finally {
+    wx.request = originalApkRequest;
+    require.cache[require.resolve(apkPath)] = savedApkModule;
+    Object.keys(storage).filter(key => key.startsWith('shige_apk_v3_')).forEach(key => delete storage[key]);
+    Object.entries(savedApkStorage).filter(([key]) => key.startsWith('shige_apk_v3_'))
+      .forEach(([key, value]) => { storage[key] = value; });
+  }
+
   const detail = pages['archive-detail'];
   const detailBefore = wxLog.length;
   detail.onLoad({

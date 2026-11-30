@@ -5526,11 +5526,15 @@ function loadFile(file, cb, parse = parsePayload) {
       timeout: 15000,
       success: (res) => {
         if (res && res.statusCode >= 400) {
-          if (left > 0) {
+          const packageLimit = res.statusCode === 403 && typeof res.data === 'string' &&
+            res.data.includes('Package size exceeded');
+          if (left > 0 && !packageLimit) {
             setTimeout(() => attempt(left - 1), 600);
             return;
           }
-          done(new Error('http ' + res.statusCode));
+          const error = new Error('http ' + res.statusCode);
+          error.statusCode = res.statusCode;
+          done(error);
           return;
         }
         const items = parse(res && res.data);
@@ -5601,6 +5605,9 @@ function fetchParts(kind, type, head, done) {
   let failed = []; // 本轮失败分块
   let active = 0;
   let round = 0;
+  let triedFullIndex = false;
+  let loadingFullIndex = false;
+  let finished = false;
   for (let n = 1; n <= head.parts; n += 1) remaining.push(n);
 
   const emit = (complete, stalled = false) => {
@@ -5609,7 +5616,10 @@ function fetchParts(kind, type, head, done) {
       writeCache(file, list);
     }
     const subs = assembling[file] || [];
-    if (complete || stalled) delete assembling[file];
+    if (complete || stalled) {
+      finished = true;
+      delete assembling[file];
+    }
     subs.forEach((fn) => {
       if (typeof fn === 'function') {
         fn(null, list, { partial: !complete, total: head.total, loaded: list.length, stalled });
@@ -5633,15 +5643,54 @@ function fetchParts(kind, type, head, done) {
     setTimeout(() => start(Math.min(PART_CONCURRENCY, remaining.length)), delay);
   };
 
+  function matchesKnownRows(items, expected, offset) {
+    return expected.every((row, index) => {
+      const item = items[offset + index];
+      return item && item.id === row.id && item.shard === row.shard && item.title === row.title &&
+        item.meta === row.meta && item.summary === row.summary;
+    });
+  }
+
+  function validateFullIndex(items) {
+    if (!items || items.length !== head.total || !matchesKnownRows(items, head.items, 0)) return null;
+    const ids = new Set();
+    for (const item of items) {
+      if (!item || !item.id || !item.title || !item.shard || ids.has(item.id)) return null;
+      ids.add(item.id);
+    }
+    return rows.every((part, index) => matchesKnownRows(items, part, head.items.length + index * head.step))
+      ? items : null;
+  }
+
+  function tryFullIndex() {
+    triedFullIndex = true;
+    loadingFullIndex = true;
+    loadFile(file, (err, items) => {
+      loadingFullIndex = false;
+      if (!err && validateFullIndex(items)) {
+        list = items;
+        emit(true);
+        return;
+      }
+      if (!remaining.length && !active) settle();
+      else start(Math.min(PART_CONCURRENCY - active, remaining.length));
+    }, payload => validateFullIndex(parseIndex(payload)));
+  }
+
   const worker = () => {
-    if (!remaining.length) return;
+    if (finished || loadingFullIndex || !remaining.length) return;
     const n = remaining.shift();
     const size = Math.min(head.step, head.total - head.items.length - (n - 1) * head.step);
     active += 1;
     loadFile(partFileFor(kind, type, n), (err, data) => {
       active -= 1;
+      if (finished) return;
       if (err) {
         failed.push(n);
+        if (err.statusCode === 403 && !triedFullIndex) {
+          tryFullIndex();
+          return;
+        }
       } else {
         rows[n - 1] = data;
         const start = prefix;
@@ -5651,6 +5700,7 @@ function fetchParts(kind, type, head, done) {
           if (prefix < head.parts) emit(false);
         }
       }
+      if (loadingFullIndex) return;
       if (!remaining.length && !active) settle();
       else worker();
     }, (payload) => {
