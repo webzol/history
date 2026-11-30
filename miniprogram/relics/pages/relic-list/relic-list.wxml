@@ -21,13 +21,7 @@
           <text class="catalog-title" aria-role="heading">博物馆藏品</text>
           <view class="catalog-rule" aria-hidden="true"></view>
           <text class="catalog-subtitle">数字博物馆</text>
-          <view wx:if="{{!indexLoading && !indexFailed}}" class="result-count" aria-live="polite">
-            <view wx:if="{{partial && !stalled}}" class="relic-loading-inline">
-              <view class="relic-spinner" aria-hidden="true"></view>
-              <text>已载入 {{loadedText}} / {{totalText}} 件</text>
-            </view>
-            <text wx:else>{{totalText}} 件</text>
-          </view>
+          <text class="result-count" aria-live="polite">{{totalText}} 件</text>
         </view>
       </view>
       <view class="cate-heading">
@@ -38,29 +32,23 @@
           <text>{{cateTab === 'type' ? '按时代' : '按器类'}}</text>
         </view>
       </view>
-      <view wx:if="{{indexLoading}}" class="relic-empty relic-loading" aria-live="polite">
-        <view class="relic-spinner" aria-hidden="true"></view>
-        <text>正在加载馆藏目录</text>
-      </view>
-      <view wx:elif="{{indexFailed}}" class="relic-empty">
-        <text>目录加载失败，请检查网络后重试。</text>
-        <view class="relic-action" bindtap="retryIndex" aria-role="button">重新加载</view>
-      </view>
       <view class="cate-grid">
         <view wx:for="{{cateCards}}" wx:key="key" class="cate-card {{cateTab === 'type' && index < 2 ? 'cate-card-feature' : ''}} {{cateTab === 'era' && index === 0 ? 'cate-era-feature' : ''}}"
           data-kind="{{cateTab}}" data-index="{{index}}"
           bindtap="openCategory" hover-class="relic-card-pressed" hover-stay-time="80" aria-role="button"
-          aria-label="{{item.name + (item.count === null ? '' : '，' + item.count + ' 件')}}">
+          aria-label="{{item.name + '，' + item.count + ' 件'}}">
           <view class="cate-cover {{item.art ? 'cate-cover-art' : ''}}">
             <image wx:if="{{item.art || item.thumb}}" class="cate-thumb" src="{{item.art || item.thumb}}" mode="aspectFit" lazy-load
               binderror="onCateThumbError" data-index="{{index}}" data-key="{{item.key}}" data-src="{{item.art || item.thumb}}" aria-hidden="true"></image>
           </view>
           <view class="cate-copy">
-            <text class="cate-name">{{item.name}}</text>
+            <view class="cate-label">
+              <text class="cate-name">{{item.name}}</text>
+              <text class="cate-count">{{item.count}} 件</text>
+            </view>
           </view>
         </view>
       </view>
-      <view wx:if="{{!indexLoading && !indexFailed && stalled}}" class="relic-action more-relics" bindtap="retryIndex" aria-role="button">分块补齐受阻 · 点按重试</view>
     </block>
 
     <!-- 分类内文物网格 -->
@@ -68,7 +56,7 @@
       <view class="gallery-head">
         <view class="gallery-copy">
           <text class="gallery-title" aria-role="heading">{{gridLabel}}</text>
-          <text wx:if="{{!indexLoading && !indexFailed}}" class="result-count" aria-live="polite">{{count}} 件</text>
+          <text class="result-count" aria-live="polite">{{count}} 件</text>
         </view>
         <view class="filter-trigger" bindtap="openFilter" hover-class="filter-pressed" hover-stay-time="80" aria-role="button"
           aria-label="{{'寻物，器类 ' + types[typeIndex] + '，时代 ' + eras[eraIndex]}}">
@@ -76,15 +64,7 @@
           <text>寻物</text>
         </view>
       </view>
-      <view wx:if="{{indexLoading}}" class="relic-empty relic-loading" aria-live="polite">
-        <view class="relic-spinner" aria-hidden="true"></view>
-        <text>正在加载馆藏目录</text>
-      </view>
-      <view wx:elif="{{indexFailed}}" class="relic-empty">
-        <text>目录加载失败，请检查网络后重试。</text>
-        <view class="relic-action" bindtap="retryIndex" aria-role="button">重新加载</view>
-      </view>
-      <view wx:elif="{{!count}}" class="relic-empty">
+      <view wx:if="{{!count}}" class="relic-empty">
         <text>这个时代与器类下暂无藏品。</text>
         <view class="relic-action" bindtap="resetFilters" aria-role="button">返回分类</view>
       </view>
@@ -102,22 +82,15 @@
           </view>
         </view>
       </view>
-      <view wx:elif="{{partial}}" class="relic-empty relic-loading" aria-live="polite">
-        <view wx:if="{{!stalled}}" class="relic-spinner" aria-hidden="true"></view>
-        <text>{{stalled ? '该分类的藏品暂未加载完成。' : '正在加载该分类的藏品'}}</text>
+      <view wx:if="{{loading}}" class="relic-empty relic-loading" aria-live="polite">
+        <view class="relic-spinner" aria-hidden="true"></view>
+        <text>正在加载藏品</text>
       </view>
-      <view wx:else class="relic-empty">
-        <text>这个时代与器类下暂无藏品。</text>
-        <view class="relic-action" bindtap="resetFilters" aria-role="button">返回分类</view>
+      <view wx:elif="{{failed}}" class="relic-empty" aria-live="polite">
+        <text>藏品暂时无法加载。</text>
+        <view class="relic-action" bindtap="loadMore" aria-role="button">重新加载</view>
       </view>
-      <view wx:if="{{stalled}}" class="relic-action more-relics" bindtap="retryIndex" aria-role="button">分块补齐受阻 · 点按重试</view>
-      <view wx:elif="{{!indexLoading && !indexFailed && partial && rows.length}}" class="relic-note" aria-live="polite">
-        <view class="relic-loading-inline">
-          <view class="relic-spinner" aria-hidden="true"></view>
-          <text>已载入 {{loadedText}} / {{totalText}} 件</text>
-        </view>
-      </view>
-      <view wx:if="{{hasMore}}" class="relic-action more-relics" bindtap="loadMore" aria-role="button">加载更多</view>
+      <view wx:elif="{{hasMore}}" class="relic-action more-relics" bindtap="loadMore" aria-role="button">加载更多</view>
     </block>
   </view>
 

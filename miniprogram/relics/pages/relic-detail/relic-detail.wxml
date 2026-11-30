@@ -17,7 +17,7 @@
       <text>正在加载文物详情</text>
     </view>
     <view wx:elif="{{failed}}" class="relic-empty">
-      <text>网络暂不可用，目录分块补齐受阻。</text>
+      <text>暂时无法加载藏品详情。</text>
       <view class="relic-action" bindtap="retryLoad" aria-role="button">重新加载</view>
     </view>
     <block wx:elif="{{relic}}">

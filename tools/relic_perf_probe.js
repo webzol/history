@@ -113,37 +113,21 @@ function main() {
 
   const t0 = Date.now();
   list.onLoad();
-  const cateCalls = ledger.calls;
-  const cateBytes = ledger.bytes;
-  const cateCards = list.data.cateCards.length;
-  const headKB = Math.round(fs.statSync(path.join(ROOT, 'data', 'relics', 'index-head.json')).size / 1024);
-
-  // 点分类进网格（青铜）
+  const cateRequests = requests.length;
+  console.log('== 文物列表 ==');
+  console.log(`首屏：${list.data.cateCards.length} 张器类卡，${list.data.total} 件，${Date.now() - t0}ms，setData ${ledger.calls} 次 / ${kb(ledger.bytes)}，数据请求 ${cateRequests} 次`);
   const beforeGrid = ledger.calls;
+  const beforeGridBytes = ledger.bytes;
   list.enterGrid(1, 0);
-  const gridCall = ledger.entries[beforeGrid];
-  const gridRows = list.data.rows.length;
-
+  console.log(`青铜首屏：${list.data.rows.length} 行，setData ${ledger.calls - beforeGrid} 次 / ${kb(ledger.bytes - beforeGridBytes)}，数据请求 ${requests.length - cateRequests} 次`);
+  const beforeMore = ledger.bytes;
+  const requestsBeforeMore = requests.length;
   list.loadMore();
   list.onReachBottom();
-  const tailCalls = ledger.calls - cateCalls - 1;
-  const tailBytes = ledger.entries.slice(beforeGrid + 1).reduce((s, e) => s + e.bytes, 0);
-
-  // 反事实：一次渲染全部行（同一映射规则）
-  const fullBytes = JSON.stringify(index.rows).length;
-  const before = ledger.calls;
-  list.updateFilters(1, 0);
-  const filterCall = ledger.entries[before];
-  const filterRows = list.data.rows.length;
-
-  const partRequests = requests.filter((u) => u.indexOf('index-part-') >= 0).length;
-  console.log(`== 文物列表（索引 ${index.total} 行，分类首屏 ${Date.now() - t0}ms） ==`);
-  console.log(`首屏为分类视图：${cateCards} 张器类卡（目录来自 head ${headKB}KB 单请求），onLoad setData ${cateCalls} 次 / ${kb(cateBytes)}`);
-  console.log(`点「青铜」进网格：1 次 setData / ${gridCall.bytes} 字节（rows ${gridRows} 行）`);
-  console.log(`行卡载荷 ≈ ${Math.round(gridCall.bytes / gridRows)} 字节/行；一次渲染 ${index.total} 行需 ${kb(fullBytes)}，分页后首屏只传 ${kb(gridCall.bytes)}（省 ${(100 * (1 - gridCall.bytes / fullBytes)).toFixed(1)}%）`);
-  console.log(`续载 2 屏：${tailCalls} 次 setData / 合计 ${kb(tailBytes)}（rows[offset+i] 逐项追加）`);
-  console.log(`网格内切筛选：1 次 setData / ${filterCall.bytes} 字节（rows 重置 ${filterRows} 行 + 计数）`);
-  console.log(`wx.request 次数（列表冷启动）：首屏 1 次 head + 后台补齐 ${partRequests} 次 part = ${requests.length}（缩略图走 <image> 不计）`);
+  console.log(`续载两屏：累计 ${list.data.rows.length} 行，增量载荷 ${kb(ledger.bytes - beforeMore)}，新增请求 ${requests.length - requestsBeforeMore} 次`);
+  const beforeLateCategory = requests.length;
+  list.enterGrid(0, 13);
+  console.log(`清代首屏：${list.data.rows.length} 行，数据请求 ${requests.length - beforeLateCategory} 次`);
 
   requests.length = 0;
   load('relic-detail', path.join(ROOT, 'relics', 'pages', 'relic-detail', 'relic-detail.js'));
@@ -154,15 +138,15 @@ function main() {
   console.log('== 文物详情（精修件，包内快路径） ==');
   console.log(`onLoad setData ${d1.calls} 次 / ${kb(d1.bytes)}；wx.request ${requests.length} 次`);
 
-  // 批量件（索引定位 + 详情分卷）
+  // 批量件（按 ID 直取详情分卷）
   const bulkRow = index.rows[index.rows.length - 2];
   const before2 = requests.length;
   const callsBefore = stats['relic-detail'].calls;
   const bytesBefore = stats['relic-detail'].bytes;
   detail.onLoad({ id: bulkRow.id });
   const d2 = stats['relic-detail'];
-  console.log('== 文物详情（批量件，索引+分卷） ==');
-  console.log(`onLoad setData ${d2.calls - callsBefore} 次 / ${kb(d2.bytes - bytesBefore)}；wx.request ${requests.length - before2} 次（index 缓存后仅 detail 分卷 1 次）`);
+  console.log('== 文物详情（批量件，按 ID 直取分卷） ==');
+  console.log(`onLoad setData ${d2.calls - callsBefore} 次 / ${kb(d2.bytes - bytesBefore)}；wx.request ${requests.length - before2} 次`);
 }
 
 main();

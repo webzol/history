@@ -1942,7 +1942,6 @@ console.log('== 文物分包 ==');
   resetWifiStack();
   const catalog = require(path.join(ROOT, 'relics', 'catalog.js'));
   const relicData = require(path.join(ROOT, 'relics', 'relicData.js'));
-  const relicDataPath = path.join(ROOT, 'relics', 'relicData.js');
   const head = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'relics', 'index-head.json'), 'utf8'));
   // part NN 与详情分卷 NN 对齐（part NN 的行 = detail NN 的条目），按序合并为全量索引
   const index = { total: head.total, step: head.step, parts: head.parts, rows: head.rows.slice() };
@@ -2045,50 +2044,11 @@ console.log('== 文物分包 ==');
   eq(JSON.stringify(head.eraCounts), JSON.stringify(recEraCounts), 'head.eraCounts 与全量行重算一致');
   eq(JSON.stringify(head.joint), JSON.stringify(recJoint), 'head.joint 与全量行重算一致');
 
-  // 不断层分块交付（同 utils/apkData.js）：head 首屏 → 连续前缀合并 → 失败退避补齐；
-  // 残缺绝不写全量缓存，分块各自缓存可复用；v1 旧缓存整体失效。
-  const realSetTimeout = global.setTimeout;
-  global.setTimeout = (fn) => { fn(); return 0; }; // 退避等待压缩为同步，重试轮在测试内跑完
-  let relicFailLeft = 4; // part-03 首轮失败到底：两轮尝试 × 双域名各计一次（第 4 次后放行）
-  mockRequest.relicFail = (rel) => /index-part-03\.json$/.test(rel) && relicFailLeft-- > 0;
-  Object.keys(storage).forEach((k) => {
-    if (k.indexOf('shige_relic_index') === 0) delete storage[k];
-  });
-  storage.shige_relic_index_v1 = { t: Date.now(), data: 'legacy' }; // 旧整份索引缓存待清理
-  storage.shige_relic_index_v2_full = { t: Date.now(), data: [] }; // v2 分块版全量缓存待清理
-  storage.shige_relic_det_v1_0 = { t: Date.now(), data: {} }; // v1 详情分卷缓存待清理
-  delete require.cache[require.resolve(relicDataPath)]; // 全新模块实例，避免既有内存/缓存干扰
-  const relicFresh = require(relicDataPath);
-  eq(storage.shige_relic_index_v1, undefined, 'v1 旧索引缓存加载时整体清理');
-  eq(storage.shige_relic_index_v2_full, undefined, 'v2 旧索引缓存加载时整体清理');
-  eq(storage.shige_relic_det_v1_0, undefined, 'v1 详情分卷缓存加载时整体清理');
-  const relicSeen = [];
-  relicFresh.loadIndex((rows, info) => {
-    if (rows.length === 600) {
-      relicSeen.cacheAt600 = !!storage.shige_relic_index_v3_full;
-      relicFresh.loadIndex((available) => {
-        if (relicSeen.lateSubscriber === undefined) relicSeen.lateSubscriber = available.length;
-      });
-    }
-    relicSeen.push({ len: rows.length, info });
-  });
-  mockRequest.relicFail = null;
-  global.setTimeout = realSetTimeout;
+  const routes = require(path.join(ROOT, 'relics', 'catalogRoutes.js'));
+  eq(routes.meta.total, index.total, '运行时馆藏总数与完整目录一致');
+  eq(routes.meta.typeCounts, head.typeCounts, '运行时器类计数与完整目录一致');
+  eq(routes.meta.eraCounts, head.eraCounts, '运行时时代计数与完整目录一致');
 
-  eq(relicSeen[0].len, 200, '首屏先出 head 200 行');
-  ok(relicSeen[0].info.partial && relicSeen[0].info.total === index.total, '首屏 partial 且 total 为全量件数');
-  const relicPartial600 = relicSeen.find((s) => s.len === 600);
-  ok(relicPartial600 && relicPartial600.info.partial, 'part-03 失败：交付 head+part-01/02 连续前缀');
-  ok(relicPartial600 && relicPartial600.info.loaded === 600, '进度回调带已载入件数');
-  ok(!relicSeen.some((s) => s.len === 800), '绝不交付「part-04 顶上」的开洞数据（800）');
-  eq(relicSeen.cacheAt600, false, '残缺目录绝不写全量缓存（partial 交付时点快照）');
-  eq(relicSeen.lateSubscriber, 600, '补齐中的新订阅立即读取已到的连续目录');
-  ok(!!storage.shige_relic_index_v3_index_part_01_json, '已到分块各自缓存（补齐可复用）');
-  const relicFinal = relicSeen[relicSeen.length - 1];
-  eq(relicFinal.len, index.total, '重试补齐 part-03 后交付完整目录（无断层）');
-  ok(!relicFinal.info.partial && relicFinal.info.loaded === index.total, '完整交付 partial=false 且 loaded=全量');
-  ok(storage.shige_relic_index_v3_full && storage.shige_relic_index_v3_full.data.length === index.total,
-    '完整目录才写全量缓存');
   let templateCount = 0;
   index.rows.forEach((row) => {
     const entry = detailMemo[row.id];
@@ -2114,18 +2074,9 @@ console.log('== 文物分包 ==');
 
   // 列表页：分类首屏（head 计数/封面秒出）→ 分类内网格 → 筛选/分页
   const list = pages['relic-list'];
-  const originalLoadIndex = relicData.loadIndex;
-  relicData.loadIndex = () => {};
-  list.onLoad();
-  eq(list.data.cateCards[0].art, '/relics/assets/catalog-bronze.jpg', '等目录时已显示随包分类封面');
-  eq(list.data.cateCards[0].count, null, '目录未到时件数未知');
-  tap(list, 'openCategory', { kind: 'type', index: 0 });
-  eq(list.data.indexLoading, true, '目录未到时点分类保留加载提示');
-  tap(list, 'backToCate', {});
-  relicData.loadIndex = originalLoadIndex;
   list.onLoad();
   eq(list.data.mode, 'cate', '文物页首屏为分类视图');
-  eq(list.data.indexLoading, false, '同步索引桩下加载完成');
+  eq(list.data.loading, false, '分类首屏无需等待索引');
   eq(list.data.total, index.total, '分类视图显示全量件数');
   eq(list.data.cateCards.length, 8, '器类卡 8 张');
   eq(list.data.cateCards[0].name, '青铜', '首卡青铜');
@@ -2207,36 +2158,24 @@ console.log('== 文物分包 ==');
   eq(list.data.rows.length, 0, '无结果不渲染卡片');
   tap(list, 'resetFilters', {});
 
-  // 页面级受阻：head 出分类首屏（计数精确不受影响），尾部时代分类先于分块到达时
-  // 显示精确计数 + 补齐等待；重试补齐后首屏自动补行
+  // 弱网时分类总量仍可见，网格失败可重试
   resetWifiStack();
   relicData._reset();
-  Object.keys(storage).forEach((k) => {
-    if (k.indexOf('shige_relic_index') === 0) delete storage[k];
-  });
+  Object.keys(storage).filter(k => k.startsWith('shige_relic_snapshot_')).forEach(k => delete storage[k]);
   const pageStalledTimeout = global.setTimeout;
   global.setTimeout = (fn) => { fn(); return 0; };
-  mockRequest.relicFail = (rel) => rel.indexOf('index-part-') === 0;
+  mockRequest.relicFail = (rel) => rel.startsWith('index-');
   list.onLoad();
-  mockRequest.relicFail = null;
-  global.setTimeout = pageStalledTimeout;
-  eq(list.data.mode, 'cate', '受阻时仍在分类首屏');
-  eq(list.data.cateCards.length, 8, '受阻时分类卡仍完整（计数来自 head）');
-  eq(list.data.stalled, true, '受阻标记置位');
-  eq(list.data.indexFailed, false, '受阻不是目录加载失败');
-  tap(list, 'switchCateTab', { tab: 'era' });
+  eq(list.data.total, index.total, '弱网时全量计数仍同步');
   tap(list, 'openCategory', { kind: 'era', index: 12 });
-  eq(list.data.mode, 'grid', '受阻时也能进入分类网格');
-  eq(list.data.count, head.eraCounts['清'], '部分索引下计数仍为精确值');
-  eq(list.data.rows.length, 0, '该类条目未载入，首屏暂空');
-  eq(list.data.partial, true, '部分索引标记置位');
-  global.setTimeout = (fn) => { fn(); return 0; };
-  tap(list, 'retryIndex', {});
+  eq(list.data.count, head.eraCounts['清'], '弱网时分类计数精确');
+  eq(list.data.failed, true, '首屏网络错误保留重试入口');
+  eq(list.data.rows.length, 0, '失败时不显示不完整的一页');
+  mockRequest.relicFail = null;
+  list.loadMore();
   global.setTimeout = pageStalledTimeout;
-  eq(list.data.stalled, false, '重试补齐后受阻清除');
-  eq(list.data.rows.length, 8, '补齐后首屏自动补足 8 条');
-  eq(list.data.count, head.eraCounts['清'], '补齐后计数保持精确值');
-  eq(list.data.partial, false, '补齐后退出部分交付态');
+  eq(list.data.failed, false, '重试后失败状态清除');
+  eq(list.data.rows.length, 8, '重试后首屏加载 8 件');
 
   resetWifiStack();
   tap(list, 'openRelic', { id: 'cma-1952.510' });
@@ -2317,26 +2256,43 @@ console.log('== 文物分包 ==');
     }, '大都会批量详情');
   }
 
-  // 详情分块受阻：head 之外的深部条目（pos ≥ 200）在索引 part 全部失败时进 failed 态
-  //（区别于未知条目）；重试补齐后渲染
+  // 冷启动深部详情直接请求分卷，失败可以重试
   resetWifiStack();
   relicData._reset();
-  Object.keys(storage).forEach((k) => {
-    if (k.indexOf('shige_relic_index') === 0) delete storage[k];
-  });
+  Object.keys(storage).filter(k => k.startsWith('shige_relic_snapshot_')).forEach(k => delete storage[k]);
   const deepBulkId = index.rows[index.rows.length - 2].id;
+  const request = wx.request;
+  const pendingRequests = [];
+  const delivered = [];
+  try {
+    wx.request = opts => pendingRequests.push(opts);
+    relicData.loadDetail(deepBulkId, result => delivered.push(result.relic.id));
+    relicData.loadDetail(deepBulkId, result => delivered.push(result.relic.id));
+    eq(pendingRequests.length, 1, '同一详情分卷并发请求合并');
+    ok(pendingRequests[0].url.includes('@' + routes.revision + '/'), '详情请求绑定数据版本');
+    request.call(wx, pendingRequests[0]);
+    eq(delivered, [deepBulkId, deepBulkId], '并发订阅都能收到结果');
+  } finally {
+    wx.request = request;
+    relicData._reset();
+    Object.keys(storage).filter(k => k.startsWith('shige_relic_snapshot_')).forEach(k => delete storage[k]);
+  }
   const detailStalledTimeout = global.setTimeout;
   global.setTimeout = (fn) => { fn(); return 0; };
-  mockRequest.relicFail = (rel) => rel.indexOf('index-part-') === 0;
+  const detailFiles = [];
+  mockRequest.relicFail = (file) => { detailFiles.push(file); return true; };
   detail.onLoad({ id: deepBulkId });
-  mockRequest.relicFail = null;
-  global.setTimeout = detailStalledTimeout;
-  eq(detail.data.failed, true, '详情分块受阻进失败态');
+  eq(detail.data.failed, true, '详情请求失败进失败态');
   eq(detail.data.loading, false, '受阻后停止加载态');
   eq(detail.data.notFound, false, '受阻不等同未知条目');
+  eq(detailFiles.length, 2, '弱网时仅重试一次');
+  ok(detailFiles.every(file => file === 'detail-' + String(index.parts - 1).padStart(2, '0') + '.json'),
+    '深部详情冷启动只请求目标分卷');
+  mockRequest.relicFail = null;
   detail.retryLoad();
+  global.setTimeout = detailStalledTimeout;
   eq(detail.data.failed, false, '重试清除失败态');
-  eq(detail.data.relic.id, deepBulkId, '重试补齐后渲染批量件详情');
+  eq(detail.data.relic.id, deepBulkId, '重试后渲染批量件详情');
 
   // 未知 id 兜底
   ok(!indexIds.includes('not-exist'), '未知 id 不在目录内');

@@ -16,7 +16,7 @@ Page({
     const requestId = (this.requestId || 0) + 1;
     this.requestId = requestId;
     this.setData({ loading: true, notFound: false, failed: false, degraded: false, imageReady: false, relic: null });
-    // 精修 60 件包内即时出；批量条目按索引分卷异步解析
+    // 精修 60 件包内即时出；批量条目按 ID 直取详情分卷
     relicData.loadDetail(options.id, (payload, err) => {
       if (this.requestId !== requestId) return;
       if (!payload) {
@@ -42,7 +42,7 @@ Page({
     });
   },
 
-  // 分块补齐受阻后的重试入口：重新解析当前 id（已到分块直接命中缓存）
+  // 网络失败后重试同一个详情分卷
   retryLoad() {
     if (this.data.loading) return;
     this.onLoad(this.loadOptions);

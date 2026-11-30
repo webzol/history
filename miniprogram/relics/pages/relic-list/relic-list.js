@@ -1,9 +1,10 @@
 const font = require('../../../utils/font.js');
 const share = require('../../../utils/share.js');
 const relicData = require('../../relicData.js');
-const { ERAS, TYPES, ERA_MATCH, DETAIL_PATH, shareMessage } = require('../../catalog.js');
+const { ERAS, TYPES, DETAIL_PATH, shareMessage } = require('../../catalog.js');
 
 const PAGE_SIZE = 8;
+const { meta } = relicData;
 const TYPE_OPTIONS = ['全部', ...TYPES];
 const ERA_OPTIONS = ['不限', ...ERAS];
 const TYPE_ART = {
@@ -32,127 +33,39 @@ Page({
     filterSheet: null,
     rows: [],
     count: 0,
-    total: 0,
-    loadedText: '0',
-    totalText: '0',
-    partial: false,
-    stalled: false,
+    total: meta.total,
+    totalText: meta.total.toLocaleString('en-US'),
     hasMore: false,
-    indexLoading: true,
-    indexFailed: false
+    loading: false,
+    failed: false
   },
 
   onLoad() {
     share.enableMenu();
     font.apply(this);
-    this.all = [];
-    this.matches = [];
-    this.cateMeta = null;
-    this.rendered = false;
+    this.requestId = (this.requestId || 0) + 1;
+    this.setData({ mode: 'cate' });
     this.buildCateCards();
-    this.loadCatalog();
   },
 
   onShow() { font.apply(this); },
   onUnload() { this.requestId += 1; },
 
-  // 目录分块加载：head 首屏先出（~19KB），后台补齐 part；每次接上连续前缀都回调。
-  loadCatalog() {
-    const requestId = (this.requestId || 0) + 1;
-    this.requestId = requestId;
-    relicData.loadIndex((rows, info) => {
-      if (requestId !== this.requestId) return; // 重试后丢弃旧装配的回调
-      if (!rows) {
-        this.setData({ indexLoading: false, indexFailed: true, filterSheet: null });
-        return;
-      }
-      const start = this.all.length;
-      if (rows.length > start) {
-        this.all = rows;
-        // 分块按序追加，matches 只增不减；筛选变更时 updateFilters 全量重建
-        for (let i = start; i < rows.length; i += 1) {
-          if (matchesFilter(rows[i], this.data.typeIndex, this.data.eraIndex)) this.matches.push(rows[i]);
-        }
-      }
-      const hadMeta = !!this.cateMeta;
-      if (!hadMeta) this.readMeta(info);
-      const total = (info && info.total) || rows.length;
-      const patch = {
-        indexLoading: false,
-        indexFailed: false,
-        partial: !!(info && info.partial),
-        stalled: !!(info && info.stalled),
-        total,
-        loadedText: String(rows.length),
-        totalText: total.toLocaleString('en-US')
-      };
-      if (this.data.mode === 'cate') {
-        // 分类首屏：head 元数据到位即出卡片；补齐回调不重复建卡
-        if (!hadMeta && this.cateMeta) this.updateCateMeta();
-        this.setData(patch);
-        return;
-      }
-      patch.count = this.displayCount(this.data.typeIndex, this.data.eraIndex, patch.partial);
-      patch.hasMore = this.data.rows.length < this.matches.length;
-      if (!this.rendered) {
-        this.rendered = true;
-        const { patch: rowPatch } = this.appendRows(0);
-        this.setData(Object.assign(patch, rowPatch));
-        return;
-      }
-      // 分块补齐：首屏未满先补（如晚出分类先于所在分块到达），否则只刷新计数/进度，
-      // 不动已渲染行（滚动位置不跳，下滑续载取自 matches）
-      if (this.data.rows.length < PAGE_SIZE && this.matches.length > this.data.rows.length) {
-        const { patch: rowPatch, hasMore } = this.appendRows(this.data.rows.length);
-        patch.hasMore = hasMore;
-        this.setData(Object.assign(patch, rowPatch));
-        return;
-      }
-      this.setData(patch);
-    });
-  },
-
-  // 分类元数据：head 带（精确，部分索引可用）或完整行集计算（全量缓存命中路径）
-  readMeta(info) {
-    const h = info && info.head;
-    if (h && h.typeCounts && h.typeCovers) {
-      this.cateMeta = {
-        types: h.types, eras: h.eras,
-        typeCounts: h.typeCounts, eraCounts: h.eraCounts,
-        typeCovers: h.typeCovers, eraCovers: h.eraCovers, joint: h.joint
-      };
-    } else if (this.all.length && (!info || !info.partial)) {
-      this.cateMeta = relicData.cateMetaFromRows(this.all);
-    }
-  },
-
   buildCateCards() {
     const byType = this.data.cateTab === 'type';
     const names = byType ? TYPES : ERAS;
-    const covers = this.cateMeta && (byType ? this.cateMeta.typeCovers : this.cateMeta.eraCovers);
-    const counts = this.cateMeta && (byType ? this.cateMeta.typeCounts : this.cateMeta.eraCounts);
+    const covers = byType ? meta.typeCovers : meta.eraCovers;
+    const counts = byType ? meta.typeCounts : meta.eraCounts;
     const art = byType ? TYPE_ART : ERA_ART;
     this.setData({
       cateCards: names.map((name) => ({
         key: (byType ? 't-' : 'e-') + name,
         name,
         art: art[name] ? `/relics/assets/catalog-${art[name]}.jpg` : '',
-        thumb: covers && covers[name] ? relicData.thumbFor(covers[name]) : '',
-        count: counts ? counts[name] || 0 : null
+        thumb: covers[name] ? relicData.thumbFor(covers[name]) : '',
+        count: counts[name] || 0
       }))
     });
-  },
-
-  updateCateMeta() {
-    const byType = this.data.cateTab === 'type';
-    const covers = byType ? this.cateMeta.typeCovers : this.cateMeta.eraCovers;
-    const counts = byType ? this.cateMeta.typeCounts : this.cateMeta.eraCounts;
-    const patch = {};
-    this.data.cateCards.forEach(({ name }, index) => {
-      patch[`cateCards[${index}].count`] = counts[name] || 0;
-      if (covers[name]) patch[`cateCards[${index}].thumb`] = relicData.thumbFor(covers[name]);
-    });
-    this.setData(patch);
   },
 
   switchCateTab(e) {
@@ -184,30 +97,22 @@ Page({
   },
 
   enterGrid(typeIndex, eraIndex) {
-    this.matches = this.all.filter(item => matchesFilter(item, typeIndex, eraIndex));
-    const { patch, hasMore } = this.appendRows(0);
-    this.rendered = true;
+    this.requestId += 1;
+    const type = TYPES[typeIndex - 1];
+    const era = ERAS[eraIndex - 1];
+    const count = type && era ? meta.joint[type][era] : type ? meta.typeCounts[type] : meta.eraCounts[era];
     this.setData({
-      mode: 'grid',
-      typeIndex,
-      eraIndex,
-      gridLabel: gridLabel(typeIndex, eraIndex),
-      filterSheet: null,
-      count: this.displayCount(typeIndex, eraIndex),
-      hasMore,
-      ...patch
+      mode: 'grid', typeIndex, eraIndex, gridLabel: gridLabel(typeIndex, eraIndex),
+      filterSheet: null, count, rows: [], hasMore: count > 0, loading: false, failed: false
     });
+    this.loadMore();
   },
 
   backToCate() {
-    this.setData({ mode: 'cate', typeIndex: 0, eraIndex: 0, gridLabel: '', filterSheet: null });
+    this.requestId += 1;
+    this.setData({ mode: 'cate', typeIndex: 0, eraIndex: 0, gridLabel: '', filterSheet: null,
+      loading: false, failed: false, hasMore: false, rows: [] });
     this.buildCateCards();
-  },
-
-  retryIndex() {
-    if (this.data.indexLoading) return;
-    this.setData({ indexLoading: true, indexFailed: false, stalled: false });
-    this.loadCatalog();
   },
 
   openFilter() {
@@ -237,48 +142,13 @@ Page({
     const { typeIndex, eraIndex } = this.data.filterSheet;
     if (typeIndex === this.data.typeIndex && eraIndex === this.data.eraIndex) return this.closeFilter();
     if (!typeIndex && !eraIndex) return this.backToCate(); // 两维都清空 → 回分类首屏
-    this.updateFilters(typeIndex, eraIndex);
+    this.enterGrid(typeIndex, eraIndex);
   },
 
   noop() {},
 
   // 空态「返回分类」：两维清空回首屏
   resetFilters() { this.backToCate(); },
-
-  updateFilters(typeIndex, eraIndex) {
-    this.matches = this.all.filter(item => matchesFilter(item, typeIndex, eraIndex));
-    const { patch, hasMore } = this.appendRows(0);
-    this.setData({ typeIndex, eraIndex, filterSheet: null, gridLabel: gridLabel(typeIndex, eraIndex),
-      count: this.displayCount(typeIndex, eraIndex), hasMore, ...patch });
-  },
-
-  // 网格计数：部分索引时用 head 预计数的精确值（该类条目可能还没载入，实际匹配数会虚小），
-  // 补齐后 matches 即精确值
-  displayCount(typeIndex, eraIndex, partial = this.data.partial) {
-    if (!partial) return this.matches.length;
-    const meta = this.cateMeta;
-    if (!meta) return this.matches.length;
-    if (typeIndex && eraIndex) {
-      const row = meta.joint && meta.joint[TYPES[typeIndex - 1]];
-      return (row && row[ERAS[eraIndex - 1]]) || 0;
-    }
-    if (typeIndex) return (meta.typeCounts && meta.typeCounts[TYPES[typeIndex - 1]]) || 0;
-    if (eraIndex) return (meta.eraCounts && meta.eraCounts[ERAS[eraIndex - 1]]) || 0;
-    return this.matches.length;
-  },
-
-  // 每屏只映射展示字段；续载按 rows[offset+i] 逐项路径追加（ setData 单键数组
-  // 只会整组塞进一个下标），不发已渲染过的行
-  appendRows(offset) {
-    const batch = this.matches.slice(offset, offset + PAGE_SIZE).map(row => ({
-      id: row.id, title: row.title, period: row.period, type: row.type,
-      thumb: relicData.thumbFor(row.id)
-    }));
-    const patch = {};
-    if (offset) batch.forEach((row, i) => { patch[`rows[${offset + i}]`] = row; });
-    else patch.rows = batch;
-    return { patch, hasMore: offset + batch.length < this.matches.length };
-  },
 
   // CDN 缩略图失败换备用域一次
   onThumbError(e) {
@@ -289,14 +159,27 @@ Page({
   },
 
   loadMore() {
-    if (this.data.hasMore) {
-      const { patch, hasMore } = this.appendRows(this.data.rows.length);
-      this.setData({ hasMore, ...patch });
-    }
+    if (this.data.mode !== 'grid' || !this.data.hasMore || this.data.loading) return;
+    const { typeIndex, eraIndex, count } = this.data;
+    const offset = this.data.rows.length;
+    const requestId = this.requestId;
+    this.setData({ loading: true, failed: false });
+    relicData.loadGroup(typeIndex, eraIndex, offset, PAGE_SIZE, rows => {
+      if (this.requestId !== requestId) return;
+      if (!rows || !rows.length) {
+        this.setData({ loading: false, failed: true });
+        return;
+      }
+      const patch = { loading: false, hasMore: offset + rows.length < count };
+      rows.forEach(({ id, title, period, type }, i) => {
+        patch['rows[' + (offset + i) + ']'] = { id, title, period, type, thumb: relicData.thumbFor(id) };
+      });
+      this.setData(patch);
+    });
   },
 
   // 触底自动续载一屏，避免一次渲染全部行卡；「加载更多」按钮保留作兜底
-  onReachBottom() { this.loadMore(); },
+  onReachBottom() { if (!this.data.failed) this.loadMore(); },
 
   openRelic(e) {
     const { id, index } = e.currentTarget.dataset;
@@ -317,14 +200,6 @@ Page({
     return { title, imageUrl };
   }
 });
-
-// 时代筛选：索引行存显示期名（北宋/金/南朝…），按别名归组到 13 个筛选时代（共用 catalog.ERA_MATCH）
-function matchesFilter(item, typeIndex, eraIndex) {
-  if (typeIndex && item.type !== TYPE_OPTIONS[typeIndex]) return false;
-  if (!eraIndex) return true;
-  const aliases = ERA_MATCH[ERA_OPTIONS[eraIndex]];
-  return !!aliases && aliases.some((alias) => item.period.indexOf(alias) >= 0);
-}
 
 function gridLabel(typeIndex, eraIndex) {
   const parts = [];
