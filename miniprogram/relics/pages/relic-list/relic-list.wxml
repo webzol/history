@@ -96,8 +96,9 @@
 
   <button wx:if="{{showBackToTop && !filterSheet}}" class="relic-back-to-top"
     bindtap="backToTop" hover-class="relic-back-to-top-pressed" hover-stay-time="80" aria-label="回到顶部">
-    <view class="relic-back-to-top-icon" aria-hidden="true"></view>
-    <text aria-hidden="true">顶部</text>
+    <view class="relic-back-to-top-disc" aria-hidden="true">
+      <view class="relic-back-to-top-icon"></view>
+    </view>
   </button>
 
   <view class="filter-layer" wx:if="{{filterSheet}}">

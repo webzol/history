@@ -277,32 +277,42 @@
 .relic-back-to-top {
   position: fixed;
   z-index: 20;
-  right: 30rpx;
-  bottom: calc(34rpx + env(safe-area-inset-bottom));
+  right: 14px;
+  bottom: calc(12px + env(safe-area-inset-bottom));
   display: flex;
-  flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 4rpx;
   box-sizing: border-box;
+  width: 44px;
   min-width: 44px;
-  min-height: 44px;
+  max-width: 44px;
+  height: 44px;
   margin: 0;
-  padding: 12rpx;
-  border: 1rpx solid #DDD4C8;
-  border-radius: 30rpx;
-  background: #FCFBF8;
-  box-shadow: 0 4rpx 16rpx rgba(55, 43, 31, 0.10);
-  color: #5F5A52;
-  font-size: calc(20rpx * var(--fs, 1));
-  line-height: 1.2;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
 }
-.relic-back-to-top::after { border: 0; }
-.relic-back-to-top-pressed { background: #F1E8DD; }
+.relic-back-to-top::after { display: none; }
+.relic-back-to-top-disc {
+  display: flex;
+  flex: 0 0 36px;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 36px;
+  height: 36px;
+  border: 1px solid #DDD4C8;
+  border-radius: 50%;
+  background: #FCFBF8;
+  box-shadow: 0 2px 8px rgba(55, 43, 31, 0.12);
+  color: #5F5A52;
+}
+.relic-back-to-top-pressed .relic-back-to-top-disc { background: #F1E8DD; }
 .relic-back-to-top-icon {
   position: relative;
-  width: 24rpx;
-  height: 24rpx;
+  width: 16px;
+  height: 16px;
 }
 .relic-back-to-top-icon::before, .relic-back-to-top-icon::after {
   position: absolute;
@@ -310,17 +320,17 @@
   content: '';
 }
 .relic-back-to-top-icon::before {
-  top: 4rpx;
-  width: 11rpx;
-  height: 11rpx;
-  border-top: 2rpx solid currentColor;
-  border-left: 2rpx solid currentColor;
+  top: 3px;
+  width: 7px;
+  height: 7px;
+  border-top: 1.5px solid currentColor;
+  border-left: 1.5px solid currentColor;
   transform: translateX(-50%) rotate(45deg);
 }
 .relic-back-to-top-icon::after {
-  top: 4rpx;
-  bottom: 1rpx;
-  width: 2rpx;
+  top: 2px;
+  bottom: 1px;
+  width: 1.5px;
   background: currentColor;
   transform: translateX(-50%);
 }
