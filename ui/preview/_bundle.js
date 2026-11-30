@@ -4042,16 +4042,21 @@ function sourceFor(id) {
 const LIST_PATH = '/relics/pages/relic-list/relic-list';
 const DETAIL_PATH = '/relics/pages/relic-detail/relic-detail';
 
-function shareMessage(relic) {
+function detailPath(id, route) {
+  const path = `${DETAIL_PATH}?id=${encodeURIComponent(id)}`;
+  return route ? `${path}&revision=${route.revision}&location=${route.location}` : path;
+}
+
+function shareMessage(relic, route) {
   if (!relic) return { title: '阅史记 · 文物', path: LIST_PATH, imageUrl: '/assets/relic-home-ink.png' };
   return {
     title: `阅史记 · ${relic.title}`,
-    path: `${DETAIL_PATH}?id=${encodeURIComponent(relic.id)}`,
+    path: detailPath(relic.id, route),
     imageUrl: detailUrls(relic.id)[0]
   };
 }
 
-module.exports = { TYPES, ERAS, ERA_MATCH, RELICS, LIST_PATH, DETAIL_PATH, DETAIL_HOSTS, imagePath, detailUrls, sourceFor, shareMessage };
+module.exports = { TYPES, ERAS, ERA_MATCH, RELICS, LIST_PATH, DETAIL_PATH, DETAIL_HOSTS, imagePath, detailUrls, sourceFor, detailPath, shareMessage };
 
 });
 __register('/relics/catalogRoutes.js', function (require, module, exports) {
@@ -4176,6 +4181,7 @@ const RELIC_ID = /^(?:\d+|cma-\d{4}\.[0-9a-z.-]+)$/i;
 const CACHE_ORDER = CACHE_PREFIX + 'order';
 const LEGACY_PREFIXES = ['shige_relic_index_', 'shige_relic_det_', 'shige_relic_snapshot_'];
 const LIMIT = 12;
+const GROUP_CONCURRENCY = 3;
 const TTL = 7 * 24 * 60 * 60 * 1000;
 const curated = new Map(RELICS.map(item => [item.id, item]));
 const memory = new Map();
@@ -4296,7 +4302,8 @@ function writeCache(key, data) {
 }
 
 function loadFile(catalog, file, validate, callback) {
-  const key = CACHE_PREFIX + catalog.revision + '_' + file;
+  const bundledData = catalog === bundled || catalog.revision === bundled.snapshotRevision;
+  const key = CACHE_PREFIX + (bundledData ? bundled.revision : catalog.revision) + '_' + file;
   const cached = memory.get(key) || readCache(key);
   if (cached && validate(cached)) {
     remember(key, cached);
@@ -4318,7 +4325,7 @@ function loadFile(catalog, file, validate, callback) {
     listeners.forEach(listener => listener(data));
   }
 
-  const base = catalog === bundled ? BASE + catalog.revision + DATA_PATH :
+  const base = bundledData ? BASE + bundled.revision + DATA_PATH :
     LIVE_BASE + 'snapshots/' + catalog.revision + '/';
 
   function request(retry) {
@@ -4353,38 +4360,61 @@ function loadGroup(catalog, typeIndex, eraIndex, offset, limit, callback) {
   const { meta, groups } = catalog;
   const type = TYPES[typeIndex - 1];
   const era = ERAS[eraIndex - 1];
-  const shards = groups[typeIndex + ':' + eraIndex] || [];
-  const rows = [];
-  let next = 0;
-
-  while (next < shards.length && offset >= shards[next][1]) {
-    offset -= shards[next][1];
-    next += 1;
+  const plan = [];
+  for (const [shard, count] of groups[typeIndex + ':' + eraIndex] || []) {
+    if (offset >= count) {
+      offset -= count;
+      continue;
+    }
+    const take = Math.min(count - offset, limit);
+    plan.push({ shard, count, offset, take });
+    limit -= take;
+    offset = 0;
+    if (!limit) break;
   }
 
-  function loadNext() {
-    if (rows.length >= limit || next >= shards.length) return callback(rows);
-    const [shard, count] = shards[next++];
-    const file = shard ? 'index-part-' + padded(shard) + '.json' : 'index-head.json';
-    const size = Math.min(meta.step, meta.total - shard * meta.step);
-    loadFile(catalog, file, data => data && data.v === 2 && Array.isArray(data.rows) && data.rows.length === size, data => {
-      if (!data) return callback(null);
-      const matching = data.rows.filter(row => (!type || row.type === type) && (!era || eraFor(row.period) === era));
-      if (matching.length !== count) return callback(null);
-      rows.push(...matching.slice(offset, offset + limit - rows.length));
-      offset = 0;
-      loadNext();
+  const pages = new Array(plan.length);
+  let failed = false;
+
+  function loadBatch(start) {
+    const batch = plan.slice(start, start + GROUP_CONCURRENCY);
+    if (!batch.length) return callback(pages.flat());
+    let remaining = batch.length;
+    batch.forEach(({ shard, count, offset, take }, index) => {
+      if (failed) return;
+      const file = shard ? 'index-part-' + padded(shard) + '.json' : 'index-head.json';
+      const size = Math.min(meta.step, meta.total - shard * meta.step);
+      loadFile(catalog, file, data => data && data.v === 2 && Array.isArray(data.rows) && data.rows.length === size, data => {
+        if (failed) return;
+        const matching = data && data.rows.filter(row => (!type || row.type === type) && (!era || eraFor(row.period) === era));
+        if (!matching || matching.length !== count) {
+          failed = true;
+          return callback(null);
+        }
+        pages[start + index] = matching.slice(offset, offset + take).map(row => ({
+          ...row,
+          location: shard * TYPES.length + TYPES.indexOf(row.type)
+        }));
+        remaining -= 1;
+        if (!remaining) loadBatch(start + batch.length);
+      });
     });
   }
 
-  loadNext();
+  loadBatch(0);
 }
 
 function isRelicId(id) {
   return typeof id === 'string' && RELIC_ID.test(id);
 }
 
-function loadDetail(id, callback) {
+function detailRoute(catalog, location) {
+  if (catalog === bundled || catalog.revision === bundled.snapshotRevision ||
+      !Number.isSafeInteger(location) || location < 0) return null;
+  return { revision: catalog.revision, location };
+}
+
+function loadDetail(id, callback, hint = {}) {
   if (!isRelicId(id)) return callback(null);
   const item = curated.get(id);
   if (item) {
@@ -4397,9 +4427,30 @@ function loadDetail(id, callback) {
     });
   }
 
+  function fromLocation(catalog, location, done) {
+    const shard = Math.floor(location / TYPES.length);
+    const type = TYPES[location % TYPES.length];
+    loadFile(catalog, 'detail-' + padded(shard) + '.json', data => data && data.v === 1 && data.items, data => {
+      const entry = data && data.items[id];
+      if (!entry || (entry.type && entry.type !== type)) return done(null, { stalled: true });
+      done({
+        source: 'remote',
+        route: detailRoute(catalog, location),
+        relic: {
+          ...entry, id, type, ...sourceFor(id), imageNote: entry.imageNote || '',
+          image: detailUrls(id)[0], imageThumb: thumbFor(id), template: !!entry.t
+        }
+      });
+    });
+  }
+
   function fromCatalog(catalog, online) {
     function fromLocations(locations) {
-      if (!locations) return callback(null, { stalled: true });
+      if (!locations) {
+        const fallback = bundled.locations[id];
+        if (Number.isSafeInteger(fallback)) return fromLocation(bundled, fallback, callback);
+        return callback(null, { stalled: true });
+      }
       if (!Object.prototype.hasOwnProperty.call(locations, id)) {
         return callback(null, online ? undefined : { stalled: true });
       }
@@ -4407,28 +4458,28 @@ function loadDetail(id, callback) {
       if (!Number.isSafeInteger(location) || location < 0 || location >= catalog.meta.parts * TYPES.length) {
         return callback(null, { stalled: true });
       }
-      const shard = Math.floor(location / TYPES.length);
-      const type = TYPES[location % TYPES.length];
-      loadFile(catalog, 'detail-' + padded(shard) + '.json', data => data && data.v === 1 && data.items, data => {
-        const entry = data && data.items[id];
-        if (!entry) return callback(null, { stalled: true });
-        callback({
-          source: 'remote',
-          relic: {
-            ...entry, id, type, ...sourceFor(id), imageNote: entry.imageNote || '',
-            image: detailUrls(id)[0], imageThumb: thumbFor(id), template: !!entry.t
-          }
-        });
-      });
+      return fromLocation(catalog, location, callback);
     }
 
     if (catalog === bundled || catalog.revision === bundled.snapshotRevision) return fromLocations(bundled.locations);
     loadFile(catalog, 'locations.json', data => data && Object.keys(data).length === catalog.meta.total, fromLocations);
   }
 
-  const catalog = readCatalog();
-  if (catalog === bundled && Object.prototype.hasOwnProperty.call(bundled.locations, id)) return fromCatalog(catalog);
-  refreshCatalog(fromCatalog);
+  function resolveById() {
+    const catalog = readCatalog();
+    if (catalog === bundled && Object.prototype.hasOwnProperty.call(bundled.locations, id)) return fromCatalog(catalog);
+    refreshCatalog(fromCatalog);
+  }
+
+  if (typeof hint.revision === 'string' && /^[a-f0-9]{64}$/.test(hint.revision) &&
+      /^(?:0|[1-9][0-9]{0,6})$/.test(hint.location)) {
+    const location = Number(hint.location);
+    return fromLocation({ revision: hint.revision }, location, result => {
+      if (result) return callback(result);
+      resolveById();
+    });
+  }
+  resolveById();
 }
 
 function thumbFor(id) {
@@ -4441,7 +4492,7 @@ function thumbAlt(src) {
 }
 
 module.exports = {
-  readCatalog, refreshCatalog, loadGroup, loadDetail, isRelicId, thumbFor, thumbAlt,
+  readCatalog, refreshCatalog, loadGroup, loadDetail, detailRoute, isRelicId, thumbFor, thumbAlt,
   _reset() {
     memory.clear();
     currentCatalog = null;
@@ -9729,7 +9780,7 @@ __register('/relics/pages/relic-list/relic-list.js', function (require, module, 
 const font = require('../../../utils/font.js');
 const share = require('../../../utils/share.js');
 const relicData = require('../../relicData.js');
-const { ERAS, TYPES, DETAIL_PATH, shareMessage } = require('../../catalog.js');
+const { ERAS, TYPES, detailPath, shareMessage } = require('../../catalog.js');
 
 const PAGE_SIZE = 8;
 const { meta } = relicData.readCatalog();
@@ -9867,6 +9918,7 @@ Page('project://relics/pages/relic-list/relic-list.js', {
 
   enterGrid(typeIndex, eraIndex) {
     this.requestId += 1;
+    this.detailLocations = new Map();
     const { meta } = this.catalog;
     const type = TYPES[typeIndex - 1];
     const era = ERAS[eraIndex - 1];
@@ -9942,7 +9994,8 @@ Page('project://relics/pages/relic-list/relic-list.js', {
         return;
       }
       const patch = { loading: false, hasMore: offset + rows.length < count };
-      rows.forEach(({ id, title, period, type }, i) => {
+      rows.forEach(({ id, title, period, type, location }, i) => {
+        this.detailLocations.set(id, location);
         patch['rows[' + (offset + i) + ']'] = { id, title, period, type, thumb: relicData.thumbFor(id) };
       });
       this.setData(patch);
@@ -9956,7 +10009,8 @@ Page('project://relics/pages/relic-list/relic-list.js', {
     const { id, index } = e.currentTarget.dataset;
     const row = this.data.rows[index];
     const alt = row && row.id === id && row.thumb === relicData.thumbAlt(relicData.thumbFor(id)) && row.thumb;
-    wx.navigateTo({ url: `${DETAIL_PATH}?id=${encodeURIComponent(id)}${alt ? '&thumb=alt' : ''}` });
+    const route = relicData.detailRoute(this.catalog, this.detailLocations?.get(id));
+    wx.navigateTo({ url: detailPath(id, route) + (alt ? '&thumb=alt' : '') });
   },
 
   goBack() {
@@ -9998,6 +10052,7 @@ Page('project://relics/pages/relic-detail/relic-detail.js', {
     share.enableMenu();
     font.apply(this);
     this.loadOptions = options;
+    this.detailRoute = null;
     const requestId = (this.requestId || 0) + 1;
     this.requestId = requestId;
     this.setData({ loading: true, notFound: false, failed: false, degraded: false, imageReady: false, relic: null });
@@ -10012,6 +10067,7 @@ Page('project://relics/pages/relic-detail/relic-detail.js', {
         this.setData({ loading: false, notFound: true });
         return;
       }
+      this.detailRoute = payload.route;
       const relic = payload.relic;
       const description = (relic.description || '').trim();
       relic.dataNote = relic.template ? TEMPLATE_DATA_NOTE : '';
@@ -10024,7 +10080,7 @@ Page('project://relics/pages/relic-detail/relic-detail.js', {
       this.setData({ relic, loading: false }, () => {
         if (options.share === '1') this.openShare();
       });
-    });
+    }, options);
   },
 
   // 网络失败后重试同一个详情分卷
@@ -10086,7 +10142,7 @@ Page('project://relics/pages/relic-detail/relic-detail.js', {
       imgFallback: relic.imageThumb,
       coverFit: 'contain',
       // 与 onShareAppMessage 同源（catalog.shareMessage），转发路径只有一处定义
-      path: shareMessage(relic).path
+      path: shareMessage(relic, this.detailRoute).path
     };
   },
 
@@ -10098,7 +10154,7 @@ Page('project://relics/pages/relic-detail/relic-detail.js', {
     wx.navigateBack({ fail: () => wx.redirectTo({ url: LIST_PATH }) });
   },
 
-  onShareAppMessage() { return shareMessage(this.data.relic); },
+  onShareAppMessage() { return shareMessage(this.data.relic, this.detailRoute); },
 
   onShareTimeline() {
     const card = this.onShareAppMessage();

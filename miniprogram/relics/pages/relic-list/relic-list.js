@@ -1,7 +1,7 @@
 const font = require('../../../utils/font.js');
 const share = require('../../../utils/share.js');
 const relicData = require('../../relicData.js');
-const { ERAS, TYPES, DETAIL_PATH, shareMessage } = require('../../catalog.js');
+const { ERAS, TYPES, detailPath, shareMessage } = require('../../catalog.js');
 
 const PAGE_SIZE = 8;
 const { meta } = relicData.readCatalog();
@@ -139,6 +139,7 @@ Page({
 
   enterGrid(typeIndex, eraIndex) {
     this.requestId += 1;
+    this.detailLocations = new Map();
     const { meta } = this.catalog;
     const type = TYPES[typeIndex - 1];
     const era = ERAS[eraIndex - 1];
@@ -214,7 +215,8 @@ Page({
         return;
       }
       const patch = { loading: false, hasMore: offset + rows.length < count };
-      rows.forEach(({ id, title, period, type }, i) => {
+      rows.forEach(({ id, title, period, type, location }, i) => {
+        this.detailLocations.set(id, location);
         patch['rows[' + (offset + i) + ']'] = { id, title, period, type, thumb: relicData.thumbFor(id) };
       });
       this.setData(patch);
@@ -228,7 +230,8 @@ Page({
     const { id, index } = e.currentTarget.dataset;
     const row = this.data.rows[index];
     const alt = row && row.id === id && row.thumb === relicData.thumbAlt(relicData.thumbFor(id)) && row.thumb;
-    wx.navigateTo({ url: `${DETAIL_PATH}?id=${encodeURIComponent(id)}${alt ? '&thumb=alt' : ''}` });
+    const route = relicData.detailRoute(this.catalog, this.detailLocations?.get(id));
+    wx.navigateTo({ url: detailPath(id, route) + (alt ? '&thumb=alt' : '') });
   },
 
   goBack() {

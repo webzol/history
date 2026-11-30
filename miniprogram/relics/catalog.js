@@ -420,13 +420,18 @@ function sourceFor(id) {
 const LIST_PATH = '/relics/pages/relic-list/relic-list';
 const DETAIL_PATH = '/relics/pages/relic-detail/relic-detail';
 
-function shareMessage(relic) {
+function detailPath(id, route) {
+  const path = `${DETAIL_PATH}?id=${encodeURIComponent(id)}`;
+  return route ? `${path}&revision=${route.revision}&location=${route.location}` : path;
+}
+
+function shareMessage(relic, route) {
   if (!relic) return { title: '阅史记 · 文物', path: LIST_PATH, imageUrl: '/assets/relic-home-ink.png' };
   return {
     title: `阅史记 · ${relic.title}`,
-    path: `${DETAIL_PATH}?id=${encodeURIComponent(relic.id)}`,
+    path: detailPath(relic.id, route),
     imageUrl: detailUrls(relic.id)[0]
   };
 }
 
-module.exports = { TYPES, ERAS, ERA_MATCH, RELICS, LIST_PATH, DETAIL_PATH, DETAIL_HOSTS, imagePath, detailUrls, sourceFor, shareMessage };
+module.exports = { TYPES, ERAS, ERA_MATCH, RELICS, LIST_PATH, DETAIL_PATH, DETAIL_HOSTS, imagePath, detailUrls, sourceFor, detailPath, shareMessage };

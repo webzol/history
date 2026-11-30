@@ -2194,6 +2194,26 @@ console.log('== 文物分包 ==');
   eq(list.data.failed, false, '重试后失败状态清除');
   eq(list.data.rows.length, 8, '重试后首屏加载 8 件');
 
+  relicData._reset();
+  Object.keys(storage).filter(k => k.startsWith('shige_relic_v2_')).forEach(k => delete storage[k]);
+  const originalRequest = wx.request;
+  const groupRequests = [];
+  let orderedRows;
+  try {
+    wx.request = opts => groupRequests.push(opts);
+    relicData.loadGroup(relicData.readCatalog(), 0, catalog.ERAS.indexOf('清') + 1, 0, 8,
+      rows => { orderedRows = rows; });
+    eq(groupRequests.length, 3, '清代首屏首先发出三个并行分片');
+    groupRequests.splice(0, 3).reverse().forEach(opts => originalRequest.call(wx, opts));
+    eq(groupRequests.length, 1, '前三个分片返回后只请求剩余一个');
+    groupRequests.splice(0).forEach(opts => originalRequest.call(wx, opts));
+    eq(orderedRows.map(row => row.id),
+      index.rows.filter(row => eraOf(row.period) === '清').slice(0, 8).map(row => row.id),
+      '分片乱序返回时首屏仍按原目录顺序交付');
+  } finally {
+    wx.request = originalRequest;
+  }
+
   resetWifiStack();
   tap(list, 'openRelic', { id: 'cma-1952.510' });
   eq(last('navigateTo').url, '/relics/pages/relic-detail/relic-detail?id=cma-1952.510', '列表进详情带 id');
@@ -2394,6 +2414,24 @@ console.log('== 文物分包 ==');
   eq(tailRows[0]?.id, newId, '新版本分类列表可读新增藏品');
   detail.onLoad({ id: newId });
   eq(detail.data.relic?.title, newRow.title, '新增藏品分享直达能从同版分卷识别');
+  const route = relicData.detailRoute(list.catalog, tailRows[0].location);
+  const detailPath = catalog.detailPath(newId, route);
+  eq(detail.onShareAppMessage().path, detailPath, '分享保留可直接定位版本与分卷的信息');
+  relicData._reset();
+  Object.keys(storage).filter(k => k.startsWith('shige_relic_v2_')).forEach(k => delete storage[k]);
+  const hintRequests = [];
+  try {
+    wx.request = opts => {
+      hintRequests.push(opts.url.split('/data/relics/')[1]);
+      if (opts.url.endsWith('/locations.json')) return opts.fail(new Error('定位文件不可用'));
+      originalRequest.call(wx, opts);
+    };
+    detail.onLoad({ id: newId, revision: route.revision, location: String(route.location) });
+    eq(detail.data.relic?.title, newRow.title, '从列表或分享入口可直接加载新增藏品');
+    eq(hintRequests, [newPath + detailFile], '携带分卷信息时首开只请求一个详情分卷');
+  } finally {
+    wx.request = originalRequest;
+  }
   mockRequest.relicFiles = { 'catalog-current.json': { ...live, meta: { ...live.meta, total: 1 } } };
   relicData._reset();
   list.onLoad();

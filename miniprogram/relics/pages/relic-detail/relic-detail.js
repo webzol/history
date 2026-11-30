@@ -13,6 +13,7 @@ Page({
     share.enableMenu();
     font.apply(this);
     this.loadOptions = options;
+    this.detailRoute = null;
     const requestId = (this.requestId || 0) + 1;
     this.requestId = requestId;
     this.setData({ loading: true, notFound: false, failed: false, degraded: false, imageReady: false, relic: null });
@@ -27,6 +28,7 @@ Page({
         this.setData({ loading: false, notFound: true });
         return;
       }
+      this.detailRoute = payload.route;
       const relic = payload.relic;
       const description = (relic.description || '').trim();
       relic.dataNote = relic.template ? TEMPLATE_DATA_NOTE : '';
@@ -39,7 +41,7 @@ Page({
       this.setData({ relic, loading: false }, () => {
         if (options.share === '1') this.openShare();
       });
-    });
+    }, options);
   },
 
   // 网络失败后重试同一个详情分卷
@@ -101,7 +103,7 @@ Page({
       imgFallback: relic.imageThumb,
       coverFit: 'contain',
       // 与 onShareAppMessage 同源（catalog.shareMessage），转发路径只有一处定义
-      path: shareMessage(relic).path
+      path: shareMessage(relic, this.detailRoute).path
     };
   },
 
@@ -113,7 +115,7 @@ Page({
     wx.navigateBack({ fail: () => wx.redirectTo({ url: LIST_PATH }) });
   },
 
-  onShareAppMessage() { return shareMessage(this.data.relic); },
+  onShareAppMessage() { return shareMessage(this.data.relic, this.detailRoute); },
 
   onShareTimeline() {
     const card = this.onShareAppMessage();
