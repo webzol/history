@@ -94,6 +94,12 @@
     </block>
   </view>
 
+  <button wx:if="{{showBackToTop && !filterSheet}}" class="relic-back-to-top"
+    bindtap="backToTop" hover-class="relic-back-to-top-pressed" hover-stay-time="80" aria-label="回到顶部">
+    <view class="relic-back-to-top-icon" aria-hidden="true"></view>
+    <text aria-hidden="true">顶部</text>
+  </button>
+
   <view class="filter-layer" wx:if="{{filterSheet}}">
     <view class="filter-mask" bindtap="closeFilter" catchtouchmove="noop" aria-hidden="true"></view>
     <view class="filter-sheet" aria-role="dialog" aria-modal="true" aria-label="寻物">

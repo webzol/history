@@ -36,6 +36,7 @@ Page({
     total: meta.total,
     totalText: meta.total.toLocaleString('en-US'),
     hasMore: false,
+    showBackToTop: false,
     loading: false,
     failed: false
   },
@@ -44,12 +45,27 @@ Page({
     share.enableMenu();
     font.apply(this);
     this.requestId = (this.requestId || 0) + 1;
-    this.setData({ mode: 'cate' });
+    this.windowHeight = wx.getWindowInfo().windowHeight;
+    this.scrollTop = 0;
+    this.setData({ mode: 'cate', showBackToTop: false });
     this.buildCateCards();
   },
 
   onShow() { font.apply(this); },
   onUnload() { this.requestId += 1; },
+
+  onPageScroll({ scrollTop }) {
+    this.scrollTop = scrollTop;
+    const showBackToTop = scrollTop > this.windowHeight;
+    if (showBackToTop !== this.data.showBackToTop) this.setData({ showBackToTop });
+  },
+
+  onResize({ size }) {
+    this.windowHeight = size.windowHeight;
+    this.onPageScroll({ scrollTop: this.scrollTop });
+  },
+
+  backToTop() { wx.pageScrollTo({ scrollTop: 0, duration: 0 }); },
 
   buildCateCards() {
     const byType = this.data.cateTab === 'type';

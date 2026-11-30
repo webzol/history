@@ -21,6 +21,7 @@ const wx = {
   getStorageSync(k) { return Object.prototype.hasOwnProperty.call(storage, k) ? storage[k] : ''; },
   removeStorageSync(k) { delete storage[k]; },
   clearStorageSync() { Object.keys(storage).forEach((k) => delete storage[k]); },
+  getWindowInfo() { return { windowHeight: 844 }; },
   showShareMenu() {},
   showToast() {},
   showModal() {},

@@ -80,6 +80,8 @@
 
   var storage = {};
   var wx = {
+    getWindowInfo: function () { return { windowHeight: pageHost.clientHeight }; },
+    pageScrollTo: function (o) { pageHost.scrollTop = o.scrollTop; syncPageScroll(); },
     canIUse: function () { return true; },
     onNeedPrivacyAuthorization: function (listener) { privacyListener = listener; },
     getPrivacySetting: function (o) {
@@ -403,6 +405,10 @@
   var pageHost = document.getElementById('page-host');
   var styleHost = document.getElementById('page-style');
   var pageCache = {};
+  function syncPageScroll() {
+    if (CURRENT && CURRENT.onPageScroll) CURRENT.onPageScroll({ scrollTop: pageHost.scrollTop });
+  }
+  pageHost.addEventListener('scroll', syncPageScroll, { passive: true });
 
   function renderPage(inst) {
     if (!pageCache[inst.name]) {
@@ -414,12 +420,14 @@
     var res = pageCache[inst.name];
     styleHost.textContent = rwpx(res.wxss) + '\n' + rwpx(req('/styles/app.wxss'));
 
+    var scrollTop = inst.onPageScroll ? pageHost.scrollTop : 0;
     pageHost.innerHTML = '';
     var frag = document.createDocumentFragment();
     var ast = parseWXML(res.wxml);
     var scope = makeScope(inst, {});
     ast.children.forEach(function (n) { renderNode(n, frag, scope, inst); });
     pageHost.appendChild(frag);
+    if (inst.onPageScroll) pageHost.scrollTop = scrollTop;
     ensureTabShell(inst.name);
   }
 
@@ -446,12 +454,12 @@
   function parseWXML(src) {
     var root = { tag: '#root', attrs: {}, children: [] };
     var stack = [root];
-    var re = /<([^>]+)>|([^<]+)/g;
+    var re = /<!--[\s\S]*?-->|<((?:[^>"]|"[^"]*")+)>|([^<]+)/g;
     var m;
     while ((m = re.exec(src))) {
       if (m[1] !== undefined) {
         parseTag(m[1], stack);
-      } else if (!/^\s+$/.test(m[2])) {
+      } else if (m[2] !== undefined && !/^\s+$/.test(m[2])) {
         stack[stack.length - 1].children.push({ text: m[2], attrs: {}, children: null });
       }
     }
@@ -920,6 +928,7 @@
             var host = document.getElementById('page-host');
             host.style.overflow = 'auto';
             host.scrollTop = parseInt(mm[1], 10);
+            syncPageScroll();
           } else if ((mm = /^mark:(.+)$/.exec(step))) {
             var m = [];
             m.push(step);

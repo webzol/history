@@ -274,6 +274,57 @@
 .relic-meta-type { white-space: nowrap; }
 .more-relics { margin-top: 24rpx; }
 
+.relic-back-to-top {
+  position: fixed;
+  z-index: 20;
+  right: 30rpx;
+  bottom: calc(34rpx + env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4rpx;
+  box-sizing: border-box;
+  min-width: 44px;
+  min-height: 44px;
+  margin: 0;
+  padding: 12rpx;
+  border: 1rpx solid #DDD4C8;
+  border-radius: 30rpx;
+  background: #FCFBF8;
+  box-shadow: 0 4rpx 16rpx rgba(55, 43, 31, 0.10);
+  color: #5F5A52;
+  font-size: calc(20rpx * var(--fs, 1));
+  line-height: 1.2;
+}
+.relic-back-to-top::after { border: 0; }
+.relic-back-to-top-pressed { background: #F1E8DD; }
+.relic-back-to-top-icon {
+  position: relative;
+  width: 24rpx;
+  height: 24rpx;
+}
+.relic-back-to-top-icon::before, .relic-back-to-top-icon::after {
+  position: absolute;
+  left: 50%;
+  content: '';
+}
+.relic-back-to-top-icon::before {
+  top: 4rpx;
+  width: 11rpx;
+  height: 11rpx;
+  border-top: 2rpx solid currentColor;
+  border-left: 2rpx solid currentColor;
+  transform: translateX(-50%) rotate(45deg);
+}
+.relic-back-to-top-icon::after {
+  top: 4rpx;
+  bottom: 1rpx;
+  width: 2rpx;
+  background: currentColor;
+  transform: translateX(-50%);
+}
+
 .filter-layer { position: fixed; inset: 0; z-index: 120; }
 .filter-mask { position: absolute; inset: 0; background: rgba(31, 29, 25, 0.30); animation: filter-fade 0.18s ease both; }
 .filter-sheet {

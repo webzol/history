@@ -138,6 +138,8 @@ function route(kind, url, rest) {
 
 const wx = {
   __log: wxLog,
+  getWindowInfo() { return { windowHeight: 844 }; },
+  pageScrollTo(opts) { route('pageScrollTo', '', opts); },
   getStorageInfoSync() { return { keys: Object.keys(storage) }; },
   setStorageSync(k, v) { storage[k] = v; },
   getStorageSync(k) { return Object.prototype.hasOwnProperty.call(storage, k) ? storage[k] : ''; },
@@ -2109,6 +2111,17 @@ console.log('== 文物分包 ==');
   eq(list.data.rows.length, 16, '加载更多追加一屏');
   list.onReachBottom();
   eq(list.data.rows.length, 24, '触底自动续载一屏');
+  list.onPageScroll({ scrollTop: 844 });
+  eq(list.data.showBackToTop, false, '恰好滚动一屏时隐藏返回顶部');
+  list.onPageScroll({ scrollTop: 845 });
+  eq(list.data.showBackToTop, true, '超过首屏时显示返回顶部');
+  list.onResize({ size: { windowHeight: 900 } });
+  eq(list.data.showBackToTop, false, '窗口高度变化后重新判断阈值');
+  list.onPageScroll({ scrollTop: 901 });
+  tap(list, 'backToTop', {});
+  eq(last('pageScrollTo').scrollTop, 0, '点击返回顶部滚到当前页面顶部');
+  list.onPageScroll({ scrollTop: 0 });
+  eq(list.data.showBackToTop, false, '回到顶部后按钮隐藏');
 
   const matchesEra = (item, era) => eraAlias[era].some((alias) => item.period.indexOf(alias) >= 0);
 
