@@ -2,6 +2,8 @@
 
 import argparse
 import json
+import os
+from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFilter, ImageOps
@@ -49,30 +51,56 @@ def gallery_photo(source):
     return canvas
 
 
+def process_one(task):
+    """单张原图 → 详情图 + 缩略图；返回 (key, ratio)，原图缺失/产物已新返回 None。"""
+    root_str, key = task
+    root = Path(root_str)
+    assets = root / "assets"
+    source_path = root / "originals" / f"{key}.jpg"
+    detail_path = assets / f"detail-{key}.jpg"
+    thumb_path = assets / f"thumb-{key}.jpg"
+    if not source_path.exists():
+        return None
+    # 产物比原图新且齐全则跳过（重跑只处理新增/更新的原图，几千张存量不重算）
+    try:
+        origin_mtime = source_path.stat().st_mtime
+        if (detail_path.exists() and thumb_path.exists()
+                and detail_path.stat().st_mtime >= origin_mtime
+                and thumb_path.stat().st_mtime >= origin_mtime):
+            return None
+    except OSError:
+        pass
+    with Image.open(source_path) as image:
+        source = ImageOps.exif_transpose(image).convert("RGB")
+    detail = source.copy()
+    detail.thumbnail((490, 490), RESAMPLE)
+    detail.save(detail_path, quality=55, optimize=True)
+    cover = gallery_photo(source).resize((200, 144), RESAMPLE)
+    cover.save(thumb_path, quality=66, optimize=True)
+    return (key, round(detail.height * 100 / detail.width, 3))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("work_dir", type=Path)
+    parser.add_argument("--jobs", type=int, default=0, help="并行进程数，默认取 CPU 核数")
     args = parser.parse_args()
     root = args.work_dir
     manifest = json.loads((root / "sources.json").read_text(encoding="utf-8"))
     assets = root / "assets"
     assets.mkdir(exist_ok=True)
-    changed_ratios = []
-    skipped = 0
 
-    for item in manifest["sources"]:
-        key = item["id"]
-        if not (root / "originals" / f"{key}.jpg").exists():
-            skipped += 1
-            continue
-        with Image.open(root / "originals" / f"{key}.jpg") as image:
-            source = ImageOps.exif_transpose(image).convert("RGB")
-        detail = source.copy()
-        detail.thumbnail((490, 490), RESAMPLE)
-        detail.save(assets / f"detail-{key}.jpg", quality=55, optimize=True)
-        cover = gallery_photo(source).resize((200, 144), RESAMPLE)
-        cover.save(assets / f"thumb-{key}.jpg", quality=66, optimize=True)
-        ratio = round(detail.height * 100 / detail.width, 3)
+    tasks = [(str(root), item["id"]) for item in manifest["sources"]]
+    jobs = args.jobs or min(8, os.cpu_count() or 4)
+    changed_ratios = []
+    if jobs > 1 and len(tasks) > 50:
+        with ProcessPoolExecutor(max_workers=jobs) as pool:
+            results = list(pool.map(process_one, tasks, chunksize=16))
+    else:
+        results = [process_one(task) for task in tasks]
+    done = sum(1 for r in results if r)
+    missing = len(results) - done  # 缺原图与已是最新的存量
+    for key, ratio in (r for r in results if r):
         expected = manifest["expectedRatios"].get(key)
         if expected and ratio != expected:
             changed_ratios.append(f"{key} imageRatio: {ratio}")
@@ -80,8 +108,8 @@ def main():
     if changed_ratios:
         raise SystemExit("Review image ratios before putting these assets in the package:\n" + "\n".join(changed_ratios))
     size = sum(file.stat().st_size for file in assets.glob("*.jpg"))
-    print(f"Prepared {len(manifest['sources']) - skipped} images ({size / 1024:.1f} KB) in {assets}"
-          + (f"；跳过缺原图 {skipped} 条" if skipped else ""))
+    print(f"Prepared {done} images ({size / 1024:.1f} KB, jobs={jobs}) in {assets}"
+          + (f"；跳过 {missing} 条（缺原图/已最新）" if missing else ""))
 
 
 if __name__ == "__main__":

@@ -38,6 +38,90 @@ CATEGORY = {
     "Glass": "玻璃珐琅", "Enamel": "玻璃珐琅",
 }
 
+# 大都会 classification → CATEGORY 键；MET 用复数/专名（Ceramics、Mirrors、Cloisonné…）
+MET_CLASS = {
+    "Metalwork": "Metalwork", "Mirrors": "Metalwork", "Silver": "Metalwork", "Gold": "Metalwork",
+    "Sculpture": "Sculpture", "Stone": "Sculpture",
+    "Ceramics": "Ceramic", "Ceramic": "Ceramic",
+    "Jade": "Jade", "Hardstone": "Jade", "Glyptic": "Jade", "Soapstone": "Jade",
+    "Paintings": "Painting", "Painting": "Painting", "Calligraphy": "Calligraphy",
+    "Lacquer": "Lacquer",
+    "Cloisonné": "Enamel", "Cloisonne": "Enamel", "Enamels": "Enamel", "Enamel": "Enamel",
+    "Glass": "Glass", "Vessels": "Metalwork", "Tomb Pottery": "Ceramic",
+}
+# 分类缺失或混合（Snuff Bottles、Jewelry、Seals 等）按 medium 关键词归类，兜底「其他」
+MET_CLASS_MEDIUM = [
+    ("porcelain|stoneware|earthenware|terracotta", "Ceramic"),
+    ("jade|nephrite", "Jade"),
+    ("cloisonné|champlevé|enamel", "Enamel"),
+    ("glass", "Glass"),
+    ("lacquer", "Lacquer"),
+    ("bronze|copper|brass|silver|gilt", "Metalwork"),
+    ("ink on silk|ink and color on silk|ink on paper|handscroll|hanging scroll|album leaf", "Painting"),
+]
+
+# 「H. 20 3/4 in. (52.7 cm)」「Diam. (base) 5.1 cm」等 MET 尺寸段 → zh_dimensions 可解析的「Base: 5.1 cm」
+def met_dimensions(text):
+    if not text:
+        return ""
+    out = []
+    for seg in text.split(";"):
+        cm = re.search(r"\(([\d.]+)\s*cm\)|([\d.]+)\s*cm", seg)
+        if not cm:
+            continue
+        val = cm.group(1) or cm.group(2)
+        lab = re.match(r"\s*([A-Za-z]+)", seg)
+        qual = re.search(r"\(([a-z]+)\)", seg)
+        # 限定词优先（Diam. (base)→底径），词表未收回退主标签（diam→直径），再不行只留数字
+        for key in (qual.group(1) if qual else "", lab.group(1).lower() if lab else ""):
+            if key and key.lower() in DIM_LABELS:
+                out.append(f"{key.capitalize()}: {val} cm")
+                break
+        else:
+            out.append(f"{val} cm")
+    return "; ".join(out[:3])
+
+
+MET_MUSEUM = {"cma": "克利夫兰艺术博物馆", "met": "大都会艺术博物馆"}
+
+
+def met_category(record):
+    known = MET_CLASS.get(record.get("classification") or "", "")
+    if known:
+        return known
+    medium = (record.get("medium") or "").lower()
+    for pattern, category in MET_CLASS_MEDIUM:
+        if re.search(pattern, medium):
+            return category
+    return "其他"
+
+
+def normalize_met(record):
+    # MET 记录归一到 CMA 候选同形：type 进 CATEGORY 词表、dynasty/period 拼进 collection
+    # 供 DYNASTY_MAP 匹配、medium 进 materials、日期「B.C.」改「BC」供 zh_date 识别
+    date = re.sub(r"\bB\.C\.", "BC", record.get("date") or "", flags=re.I)
+    date = re.sub(r"\bA\.D\.", "AD", date, flags=re.I)
+    heritage = " ".join(part for part in (record.get("dynasty"), record.get("period"), record.get("reign")) if part)
+    return {
+        "museum": "met",
+        "id": record["id"],
+        "accession": record.get("accession") or record["id"],
+        "title": record.get("title") or "",
+        "titleZh": "",
+        "type": met_category(record),
+        "collection": ("Chinese Art " + heritage).strip(),
+        "culture": ["China"],
+        "date": date.strip(),
+        "begin": record.get("begin") or 0,
+        "end": record.get("end") or 0,
+        "technique": "",
+        "materials": record.get("medium") or "",
+        "dimensions": met_dimensions(record.get("dimensions")),
+        "artist": record.get("artist") or "",
+        "highlight": bool(record.get("highlight")),
+        "image": record.get("image") or "",
+    }
+
 
 def year_bucket(begin, end):
     y = end if end else begin
@@ -234,7 +318,7 @@ def translate_title(en):
             continue
         if re.fullmatch(r"[a-z](?:[a-z -]*[a-z])?", phrase):
             # ASCII 短语按词边界替换，避免 "an" 命中 "jian" 中段这类误伤
-            out = re.sub(r"(?<![a-z])" + phrase.replace(" ", "\s+") + r"(?![a-z])",
+            out = re.sub(r"(?<![a-z])" + phrase.replace(" ", "\\s+") + r"(?![a-z])",
                          lambda m: " " + zh + " ", out)
         elif phrase in out:
             out = out.replace(phrase, " " + zh + " ")
@@ -252,20 +336,53 @@ def zh_date(en, begin, end):
     if not en:
         return year_bucket(begin, end)[1] + "藏品"
     s = str(en).strip()
+    s = re.sub(r"\bB\.C\.(?:E\.)?", "BC", s, flags=re.I)
+    s = re.sub(r"\bC\.E\.", "CE", s, flags=re.I)
+    # 括注里的朝代纪年等英文说明（「(5th year of Zhengguang reign)」）直接去掉，数字括注保留
+    s = re.sub(r"\([^)]*[a-z][^)]*\)", " ", s, flags=re.I)
     if re.search(r"\bBCE?\b", s, re.I):
         nums = [int(n) for n in re.findall(r"\d{3,4}", s)]
         if len(nums) >= 2:
             return f"公元前{nums[0]}至前{nums[1]}年"
         if len(nums) == 1:
             return f"公元前{nums[0]}年"
+        # 无年份数字的公元前世纪/千年（MET 常见「2nd–1st century BC」「3rd millennium BC」）
+        cent = re.search(r"(\d{1,2})(?:st|nd|rd|th)?(?:\s*[–-]\s*(\d{1,2})(?:st|nd|rd|th)?)?\s+centur", s, re.I)
+        if cent:
+            a, b = int(cent.group(1)), int(cent.group(2) or cent.group(1))
+            hi, lo = max(a, b), min(a, b)
+            qual = ""
+            for word, zh in CENTURY_WORDS.items():
+                if re.search(r"\b" + word.replace(" ", r"\s+") + r"\b", s, re.I):
+                    qual = zh
+                    break
+            base = f"公元前{hi}–前{lo}世纪" if hi != lo else f"公元前{hi}世纪"
+            return base + qual
+        mill = re.search(r"(\d{1,2})(?:st|nd|rd|th)?\s+millennium", s, re.I)
+        if mill:
+            return f"公元前{mill.group(1)}千年"
     s = re.sub(r"\bCE?\b", "", s, flags=re.I)
+    s = re.sub(r"\bBC\b", "", s, flags=re.I)
     s = re.sub(r"\bc\.\s*", "约", s, flags=re.I)
     s = re.sub(r"\bcirca\s*", "约", s, flags=re.I)
+    s = re.sub(r"\bca\.\s*", "约", s, flags=re.I)
+    s = re.sub(r"\bdated\s*", "", s, flags=re.I)
     s = re.sub(r"\bof\s+(the\s+)?", " ", s, flags=re.I)
+    # 世纪段两段式转换（须在 CENTURY_WORDS 词表前做，否则限定词已变中文）：
+    # 「late 18th–early 19th century」→「18世纪晚期–19世纪早期」
+    def cent_zh(match):
+        qual = (match.group(1) or "").lower()
+        qual = qual[:3] if qual.startswith("mid") else qual
+        return f"{match.group(2)}世纪{CENTURY_WORDS.get(qual, '')}"
+
+    # 注意：数字前的 \b 保证匹配不吞前导空格，否则替换后会把前词和「世纪」粘住
+    s = re.sub(r"(early|mid(?:dle)?-?|late)\s+(\d{1,2})(?:st|nd|rd|th)?(?=\s*[–-])",
+               cent_zh, s, flags=re.I)
+    s = re.sub(r"(?:(early|mid(?:dle)?-?|late)\s*)?\b(\d{1,2})(?:st|nd|rd|th)?\s+centur(y|ies)",
+               cent_zh, s, flags=re.I)
+    s = re.sub(r"(?<!\d)(\d{1,2})(?:st|nd|rd|th)(?![a-z0-9])", r"\1", s, flags=re.I)
     for word, zh in CENTURY_WORDS.items():
         s = re.sub(r"\b" + word.replace(" ", r"\s+") + r"\b", zh + " ", s, flags=re.I)
-    s = re.sub(r"(\d+)(?:st|nd|rd|th)\s+centur(y|ies)",
-               lambda m: m.group(1) + "世纪", s, flags=re.I)
 
     def expand(m):
         a, b = m.group(1), m.group(2)
@@ -279,14 +396,17 @@ def zh_date(en, begin, end):
     s = re.sub(r"\b(\d{3,4})s\b", century, s)
     s = re.sub(r"(早期|中期|晚期|前半|后半|初|前叶|中叶|末)\s*(\d+世纪)", r"\2\1", s)
     s = re.sub(r"(\d{3,4}(?:\s*[–-]\s*\d{3,4})?)(?!\d)", lambda m: m.group(1) + "年", s)
+    # 未译英文残留（MET 日期常带「Shang dynasty」等朝代词，世纪词已转换，剩下的都是碎片）
+    s = re.sub(r"\b[a-z]+\b", "", s, flags=re.I)
     if re.search(r"\d", s):
         s = "公元" + s
-    return re.sub(r"\s+", " ", s).strip() or year_bucket(begin, end)[1] + "藏品"
+    return re.sub(r"\s+", " ", s).strip(" .;-–") or year_bucket(begin, end)[1] + "藏品"
 
 
 DIM_LABELS = {"overall": "通", "diameter": "直径", "diam": "直径", "height": "高",
               "h": "高", "length": "长", "l": "长", "width": "宽", "w": "宽",
-              "thickness": "厚", "depth": "深", "w. lid": "连盖", "with lid": "连盖",
+              "thickness": "厚", "depth": "深", "d": "深", "t": "厚",
+              "w. lid": "连盖", "with lid": "连盖",
               "lid": "盖", "vessel only": "器身", "image": "画心", "painting": "画心",
               "sheet": "纸", "each": "每件", "base": "底径", "top": "口径"}
 
@@ -429,7 +549,11 @@ def main():
     curated = json.loads(curated_out)
     curated_ids = {r["id"] for r in curated}
 
-    candidates = json.loads((ROOT / "tmp" / "relic-discovery" / "cma.json").read_text(encoding="utf-8"))
+    cma_rows = json.loads((ROOT / "tmp" / "relic-discovery" / "cma.json").read_text(encoding="utf-8"))
+    met_path = ROOT / "tmp" / "relic-discovery" / "met.json"
+    met_rows = json.loads(met_path.read_text(encoding="utf-8")) if met_path.exists() else []
+    candidates = cma_rows + [normalize_met(r) for r in met_rows]
+    print(f"候选：克利夫兰 {len(cma_rows)} 件 + 大都会 {len(met_rows)} 件")
     acc_set = {r["accession"] for r in candidates}
     bulk = []
     for r in candidates:
@@ -465,6 +589,7 @@ def main():
 
     for r in bulk:
         category = CATEGORY.get(r["type"], "其他")
+        museum_name = MET_MUSEUM.get(r.get("museum") or "cma", "克利夫兰艺术博物馆")
         _, period_head = period_of(r)
         date_zh = zh_date(r.get("date"), r.get("begin") or 0, r.get("end") or 0)
         title = (r.get("titleZh") or "").strip()
@@ -479,7 +604,7 @@ def main():
         material = zh_material(r, category)
         dims = zh_dimensions(r.get("dimensions"))
         desc = (
-            f"克利夫兰艺术博物馆藏{period_head}遗珍。年代：{date_zh}。"
+            f"{museum_name}藏{period_head}遗珍。年代：{date_zh}。"
             f"材质：{material}。"
             + (f"尺寸：{dims}。" if dims else "")
             + f"馆藏号 {r['accession']}。条目按馆方开放数据生成，未经史实审校。"
@@ -594,16 +719,29 @@ def main():
 
     existing = json.loads((ROOT / "docs" / "relic-sources.json").read_text(encoding="utf-8"))
     curated_sources = existing["curated"] if isinstance(existing, dict) else existing
+    bulk_cma = [r for r in bulk if (r.get("museum") or "cma") != "met"]
+    bulk_met = [r for r in bulk if (r.get("museum") or "cma") == "met"]
     doc = {
         "curated": curated_sources,
         "bulk": {
-            "museum": "克利夫兰艺术博物馆",
-            "license": "CC0",
-            "count": len(bulk),
-            "api": "https://openaccess-api.clevelandart.org/api/artworks/",
-            "query": "department=Chinese Art&cc0=1&has_image=1（creation_date_latest ≤ 1911）",
-            "pulledAt": "2026-11-28",
-            "note": "批量条目按馆方记录模板生成（build_relics_full.py），馆方页 https://www.clevelandart.org/art/<馆藏号>，未经史实审校。",
+            "cma": {
+                "museum": "克利夫兰艺术博物馆",
+                "license": "CC0",
+                "count": len(bulk_cma),
+                "api": "https://openaccess-api.clevelandart.org/api/artworks/",
+                "query": "department=Chinese Art&cc0=1&has_image=1（creation_date_latest ≤ 1911）",
+                "pulledAt": "2026-11-28",
+                "note": "批量条目按馆方记录模板生成（build_relics_full.py），馆方页 https://www.clevelandart.org/art/<馆藏号>，未经史实审校。",
+            },
+            "met": {
+                "museum": "大都会艺术博物馆",
+                "license": "CC0 1.0（Open Access 公有领域）",
+                "count": len(bulk_met),
+                "api": "https://collectionapi.metmuseum.org/public/collection/v1/objects/",
+                "query": "departmentId=6（Asian Art）+ hasImages + artistOrCulture=China + isPublicDomain（objectEndDate ≤ 1911）",
+                "pulledAt": "2026-11-29",
+                "note": "批量条目按馆方记录模板生成（build_relics_full.py），馆方页 https://www.metmuseum.org/art/collection/search/<id>，未经史实审校。",
+            },
         },
     }
     (ROOT / "docs" / "relic-sources.json").write_text(

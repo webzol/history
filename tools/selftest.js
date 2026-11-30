@@ -2055,13 +2055,17 @@ console.log('== 文物分包 ==');
     if (k.indexOf('shige_relic_index') === 0) delete storage[k];
   });
   storage.shige_relic_index_v1 = { t: Date.now(), data: 'legacy' }; // 旧整份索引缓存待清理
+  storage.shige_relic_index_v2_full = { t: Date.now(), data: [] }; // v2 分块版全量缓存待清理
+  storage.shige_relic_det_v1_0 = { t: Date.now(), data: {} }; // v1 详情分卷缓存待清理
   delete require.cache[require.resolve(relicDataPath)]; // 全新模块实例，避免既有内存/缓存干扰
   const relicFresh = require(relicDataPath);
   eq(storage.shige_relic_index_v1, undefined, 'v1 旧索引缓存加载时整体清理');
+  eq(storage.shige_relic_index_v2_full, undefined, 'v2 旧索引缓存加载时整体清理');
+  eq(storage.shige_relic_det_v1_0, undefined, 'v1 详情分卷缓存加载时整体清理');
   const relicSeen = [];
   relicFresh.loadIndex((rows, info) => {
     if (rows.length === 600) {
-      relicSeen.cacheAt600 = !!storage.shige_relic_index_v2_full;
+      relicSeen.cacheAt600 = !!storage.shige_relic_index_v3_full;
       relicFresh.loadIndex((available) => {
         if (relicSeen.lateSubscriber === undefined) relicSeen.lateSubscriber = available.length;
       });
@@ -2079,11 +2083,11 @@ console.log('== 文物分包 ==');
   ok(!relicSeen.some((s) => s.len === 800), '绝不交付「part-04 顶上」的开洞数据（800）');
   eq(relicSeen.cacheAt600, false, '残缺目录绝不写全量缓存（partial 交付时点快照）');
   eq(relicSeen.lateSubscriber, 600, '补齐中的新订阅立即读取已到的连续目录');
-  ok(!!storage.shige_relic_index_v2_index_part_01_json, '已到分块各自缓存（补齐可复用）');
+  ok(!!storage.shige_relic_index_v3_index_part_01_json, '已到分块各自缓存（补齐可复用）');
   const relicFinal = relicSeen[relicSeen.length - 1];
   eq(relicFinal.len, index.total, '重试补齐 part-03 后交付完整目录（无断层）');
   ok(!relicFinal.info.partial && relicFinal.info.loaded === index.total, '完整交付 partial=false 且 loaded=全量');
-  ok(storage.shige_relic_index_v2_full && storage.shige_relic_index_v2_full.data.length === index.total,
+  ok(storage.shige_relic_index_v3_full && storage.shige_relic_index_v3_full.data.length === index.total,
     '完整目录才写全量缓存');
   let templateCount = 0;
   index.rows.forEach((row) => {
@@ -2279,7 +2283,8 @@ console.log('== 文物分包 ==');
   eq(detail.data.relic.descriptionBody + detail.data.relic.dataNote, detail.data.relic.description,
     '旧分卷的末尾说明从简介拆出，正文保留');
   eq(detail.data.relic.title, index.rows.find((row) => row.id === templateId).title, '批量件标题与索引一致');
-  eq(detail.data.relic.museum, '克利夫兰艺术博物馆', '批量件馆方');
+  eq(detail.data.relic.museum, catalog.sourceFor(templateId).museum, '批量件馆方按 id 前缀分流');
+  eq(detail.data.relic.rights, catalog.sourceFor(templateId).rights, '批量件授权随馆方');
   eq(detail.data.relic.imageThumb, relicData.thumbFor(templateId), '批量件复用网格缩略图');
   eq(detail.data.imageReady, false, '清晰图就绪前保留缩略图');
   tap(detail, 'onImageLoad', { src: detail.data.relic.image });
@@ -2295,6 +2300,22 @@ console.log('== 文物分包 ==');
     kicker: '文物 · ' + detail.data.relic.period,
     pathTail: 'relic-detail?id=' + templateId
   }, '批量文物详情');
+
+  // 详情页（大都会批量件）：id 前缀分流到 metmuseum 藏品页与公有领域授权
+  const metTemplate = index.rows.find((row) => detailMemo[row.id] && detailMemo[row.id].t
+    && row.id.indexOf('cma-') !== 0);
+  ok(!!metTemplate, '目录中存在大都会批量件');
+  if (metTemplate) {
+    detail.onLoad({ id: metTemplate.id });
+    eq(detail.data.relic.museum, '大都会艺术博物馆', '大都会件馆方');
+    eq(detail.data.relic.rights, '公有领域', '大都会件授权文案');
+    eq(detail.data.relic.image, catalog.detailUrls(metTemplate.id)[0], '大都会件主图走同一 CDN 路径');
+    ok(detail.data.relic.description.indexOf('大都会艺术博物馆藏') === 0, '大都会件简介带馆方前缀');
+    assertSharePanel(detail, {
+      kicker: '文物 · ' + detail.data.relic.period,
+      pathTail: 'relic-detail?id=' + metTemplate.id
+    }, '大都会批量详情');
+  }
 
   // 详情分块受阻：head 之外的深部条目（pos ≥ 200）在索引 part 全部失败时进 failed 态
   //（区别于未知条目）；重试补齐后渲染

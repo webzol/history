@@ -36,20 +36,45 @@ const MET_QUERIES = [
   ...MET_ARTISTS.map((artist) => ({ label: `artist ${artist}`, q: artist, culture: false }))
 ];
 
+// 全局共享冷却门：多并发 worker 里只要有连续失败判定为被 WAF 拉黑，所有 lane 一起暂停
+let cooldownUntil = 0;
+let failStreak = 0;
+
+async function gate() {
+  const wait = cooldownUntil - Date.now();
+  if (wait > 0) {
+    console.log(`  WAF 限流，全部暂停 ${Math.ceil(wait / 1000)}s…`);
+    await delay(wait);
+  }
+}
+
+function noteFailure() {
+  failStreak++;
+  // 连续 6 次失败基本就是整段被拉黑（单条 404 会走 HTTP <500 分支直接抛错），冷却 90s
+  if (failStreak >= 6) {
+    cooldownUntil = Math.max(cooldownUntil, Date.now() + 90_000);
+    failStreak = 0;
+  }
+}
+
 async function getJson(url) {
-  for (let attempt = 0; attempt < 5; attempt++) {
+  for (let attempt = 0; attempt < 7; attempt++) {
+    await gate();
     let response;
     try {
       response = await fetch(url, { signal: AbortSignal.timeout(30_000) });
     } catch (error) {
-      if (attempt === 4) throw error;
+      if (attempt === 6) throw error;
     }
-    if (response?.ok) return response.json();
+    if (response?.ok) {
+      failStreak = 0;
+      return response.json();
+    }
     // 馆方 WAF 对突发请求会回 403/429（稍后重试即恢复），与 5xx、超时同样退避重试
     if (response && response.status < 500 && response.status !== 429 && response.status !== 403) {
       throw new Error(`${url}: HTTP ${response.status}`);
     }
-    await delay((attempt + 1) * 2000);
+    await delay([2000, 5000, 10000, 20000, 30000, 45000][attempt] ?? 60000);
   }
   throw new Error(`${url}: retries exhausted`);
 }
@@ -124,14 +149,17 @@ async function discoverMet() {
   console.log(`Met: ${wanted.length} unique objects, ${missing.length} to fetch`);
   let done = 0;
   const failed = [];
-  await pool(missing, 5, async (id) => {
+  await pool(missing, 4, async (id) => {
     try {
       const record = await getJson(`${MET_OBJECT}/${id}`);
       await fs.writeFile(path.join(objects, `${id}.json`), JSON.stringify(record));
     } catch (error) {
       failed.push(id);
+      noteFailure();
       console.log(`  skip ${id}: ${error.message}`);
     }
+    // 每条之间留 200ms 空隙，几千条连发容易触发馆方限流
+    await delay(200);
     if (++done % 250 === 0) console.log(`  fetched ${done}/${missing.length}`);
   });
   if (failed.length) console.log(`Met: ${failed.length} objects skipped after retries`);

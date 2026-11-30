@@ -20,12 +20,13 @@ const DETAIL_URLS = (n) => [
   `https://testingcf.jsdelivr.net/gh/webzol/history@main/miniprogram/data/relics/detail-${pad(n)}.json`,
   `https://gcore.jsdelivr.net/gh/webzol/history@main/miniprogram/data/relics/detail-${pad(n)}.json`
 ];
-// v2：索引拆 head + part（2026-11-28），布局与 v1 整份索引缓存不兼容，整体失效。
-const CACHE_PREFIX = 'shige_relic_index_v2_';
+// v3：接入大都会批量件（2026-11-29），全量行按年代重排、分块内容整体变化，v2 缓存整体失效。
+const CACHE_PREFIX = 'shige_relic_index_v3_';
 const HEAD_FILE = 'index-head.json';
 const FULL_KEY = CACHE_PREFIX + 'full';
-const DETAIL_KEY_PREFIX = 'shige_relic_det_v1_'; // 详情分卷布局未变，沿用 v1 缓存
-const LEGACY_INDEX_KEY = 'shige_relic_index_v1';
+const DETAIL_KEY_PREFIX = 'shige_relic_det_v2_'; // 详情分卷内容随索引重排全变，v1 缓存整体失效
+// 需要清扫的历史前缀：v1 整份索引、v2 分块索引、v1 详情分卷
+const LEGACY_PREFIXES = ['shige_relic_index_v1', 'shige_relic_index_v2_', 'shige_relic_det_v1_'];
 const TTL = 7 * 24 * 60 * 60 * 1000;
 const STEP_DEFAULT = 200;
 
@@ -34,8 +35,13 @@ function cleanupLegacyCache() {
   if (legacyCleaned) return;
   legacyCleaned = true;
   try {
-    wx.removeStorageSync(LEGACY_INDEX_KEY);
-  } catch (e) { /* 无旧缓存时静默 */ }
+    const keys = (wx.getStorageInfoSync() || {}).keys || [];
+    keys.forEach((key) => {
+      if (LEGACY_PREFIXES.some((prefix) => key.indexOf(prefix) === 0)) {
+        try { wx.removeStorageSync(key); } catch (e) { /* 单键失败不阻塞 */ }
+      }
+    });
+  } catch (e) { /* 无存储权限时静默 */ }
 }
 cleanupLegacyCache();
 
