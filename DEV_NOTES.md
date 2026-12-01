@@ -251,3 +251,14 @@
 - 主包新增 `assets/image-unavailable.png`（1,112 字节）。文物分类封面、列表和详情，以及人物、史事、朝代、发现、资料库、收藏和足迹的内容图片复用同一兜底图。现有来源依次失败才使用，兜底图报错时停止重试。详情图失败时优先显示可用的文物缩略图。
 - 文物仍使用原图标和「图片加载中」提示呈现等待状态，最终缺图用带朱砂斜线的全局图。兜底素材随主包提供，未增加网络请求。主包媒体 190.9 KB，低于 200 KB 预算。
 - 交互自测 34,601 项与 16 页静态检查通过。Chrome 模拟图片 404，核对文物网格、文物详情、发现页和人物详情使用同一素材。微信真机弱网待复测。
+
+## 2026-12-01 · 文物古风预加载图
+
+- 用内置 ImageGen 生成水墨松亭图，裁为 400 × 180，四边渐隐到宣纸底色，压缩为约 7.2 KB 的 `relics/assets/image-loading-shanshui.jpg`。文物网格与详情在图片等待时共用该图，提示仍使用可缩放的原生文本。
+- 交互自测 34,601 项与 16 页静态检查通过。Chrome 阻塞馆藏图片请求，核对 320px 特大字号网格与详情加载画面。性能探针确认网格首屏仍为 3 次 `setData` 和 1 次数据请求。微信真机弱网待复测。
+
+生成提示词
+
+```text
+Asset for 阅史记: create a Chinese classical shanshui ink-wash loading illustration, a small pavilion with traditional upturned eaves, hints of pine and soft misty distant mountains, on light warm xuan paper. Broad compact landscape silhouette gently fading into a uniform warm paper #F3EFE6 at all edges. Distilled Song-style brushwork in restrained warm gray ink, recognizable in a 110px wide mobile placeholder, low contrast but legible. One illustration, horizontal 3:2, centered composition with generous margins; no text, characters, seals, logos, frame or watermark. This is a decorative loading illustration, without depicting a specific collection item.
+```

@@ -29,9 +29,11 @@
   justify-content: center;
   gap: 4rpx;
 }
-.relic-placeholder-icon {
-  width: 88rpx;
-  height: 72rpx;
+.relic-loading-art {
+  width: 224rpx;
+  height: 101rpx;
+  max-width: 100%;
+  min-height: 0;
 }
 .relic-placeholder-failed {
   width: 176rpx;

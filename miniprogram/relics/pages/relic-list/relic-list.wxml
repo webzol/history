@@ -73,7 +73,7 @@
           hover-class="relic-card-pressed" hover-stay-time="80" aria-role="button" aria-label="{{item.title + '，' + item.period + '，' + item.type + (item.thumb ? '' : '，馆藏图片暂不可用')}}">
           <view class="relic-cover">
             <view class="relic-image-placeholder" aria-hidden="true">
-              <image wx:if="{{item.thumb}}" class="relic-placeholder-icon" src="/relics/assets/image-placeholder.png" mode="aspectFit"></image>
+              <image wx:if="{{item.thumb}}" class="relic-loading-art" src="/relics/assets/image-loading-shanshui.jpg" mode="aspectFit"></image>
               <image wx:else class="relic-placeholder-failed" src="/assets/image-unavailable.png" mode="aspectFit"></image>
               <text wx:if="{{item.thumb}}" class="relic-placeholder-label">图片加载中</text>
             </view>

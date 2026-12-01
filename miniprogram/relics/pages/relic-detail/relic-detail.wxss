@@ -14,6 +14,7 @@
 }
 .object-date { display: block; margin-top: 9rpx; color: #5F5A52; font-size: calc(24rpx * var(--fs, 1)); line-height: 1.55; }
 .object-cover { margin-top: 24rpx; border-radius: 16rpx 16rpx 0 0; background: #F3EFE6; }
+.object-cover .relic-loading-art { width: 334rpx; height: 150rpx; }
 .object-cover .cover-fade { height: 35rpx; }
 .object-image { position: absolute; inset: 0; width: 100%; height: 100%; }
 .object-image-pending { opacity: 0; }
