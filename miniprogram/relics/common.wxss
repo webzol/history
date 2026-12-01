@@ -20,6 +20,14 @@
 .top-seal { position: absolute; right: 200rpx; width: 30rpx; height: 36rpx; }
 
 .relic-cover { position: relative; overflow: hidden; }
+.relic-image-placeholder {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 88rpx;
+  height: 72rpx;
+  transform: translate(-50%, -50%);
+}
 .cover-fade {
   position: absolute;
   right: 0;

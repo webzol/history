@@ -26,15 +26,15 @@
         <text class="object-name" aria-role="heading">{{relic.title}}</text>
         <text class="object-date">{{relic.date}}</text>
         <view class="relic-cover object-cover" style="padding-top: {{relic.imageRatio}}%;">
+          <image wx:if="{{!imageReady}}" class="relic-image-placeholder" src="/relics/assets/image-placeholder.png" mode="aspectFit" aria-hidden="true"></image>
           <image wx:if="{{!imageReady && relic.imageThumb}}" class="object-image" src="{{relic.imageThumb}}" mode="aspectFit"
             binderror="onThumbError" data-src="{{relic.imageThumb}}" aria-hidden="true"></image>
           <image wx:if="{{!degraded}}" class="object-image {{imageReady ? '' : 'object-image-pending'}}" src="{{relic.image}}" mode="aspectFit"
             bindload="onImageLoad" binderror="onImageError" data-src="{{relic.image}}"
             aria-label="{{relic.title + (relic.imageNote ? '，' + relic.imageNote : '，馆藏图像')}}"></image>
-          <text wx:if="{{degraded && !relic.imageThumb}}" class="object-image-empty">图像暂不可用</text>
           <view class="cover-fade" aria-hidden="true"></view>
         </view>
-        <text class="object-image-note">{{degraded && relic.imageThumb ? '详情大图暂不可用，显示缩略图 · ' : ''}}{{relic.imageNote ? relic.imageNote + ' · ' : ''}}{{relic.museum}} · {{relic.rights}}</text>
+        <text class="object-image-note">{{degraded ? (relic.imageThumb ? '详情大图暂不可用，显示缩略图 · ' : '馆藏图片暂不可用 · ') : ''}}{{relic.imageNote ? relic.imageNote + ' · ' : ''}}{{relic.museum}} · {{relic.rights}}</text>
       </view>
 
       <view class="details-card">

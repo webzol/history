@@ -17,17 +17,6 @@
 .object-cover .cover-fade { height: 35rpx; }
 .object-image { position: absolute; inset: 0; width: 100%; height: 100%; }
 .object-image-pending { opacity: 0; }
-.object-image-empty {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 16rpx;
-  background: #F3EFE6;
-  color: #5F5A52;
-  font-size: calc(24rpx * var(--fs, 1));
-}
 .object-image-note { display: block; margin-top: 10rpx; color: #5F5A52; text-align: right; font-size: calc(19rpx * var(--fs, 1)); }
 .details-card { margin-top: 22rpx; }
 .details-heading { display: flex; align-items: center; gap: 16rpx; }
