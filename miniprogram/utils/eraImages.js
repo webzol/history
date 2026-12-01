@@ -41,6 +41,7 @@ const ERA_IMAGES = {
 };
 
 const FALLBACK = '/assets/palace.jpg';
+const IMAGE_UNAVAILABLE = '/assets/image-unavailable.png';
 
 // 人物缩略图：每个时代从原画裁 4 个细部（assets/thumbs/*-1..4.jpg），按行序轮换避免整列重复
 // 民国/近现代用《千里江山图》山河底色（与「我的」横幅同源），避免把 1949 开国大典错配给鲁迅、辛亥革命
@@ -152,7 +153,8 @@ function altArt(src) {
 }
 
 function nextArt(src) {
-  return altArt(src) || (typeof src === 'string' && src.startsWith('https://') ? FALLBACK : '');
+  if (typeof src !== 'string' || !src || src === IMAGE_UNAVAILABLE) return '';
+  return altArt(src) || IMAGE_UNAVAILABLE;
 }
 
 function personImage(id, era) {
@@ -178,6 +180,6 @@ function eventImageThumb(id, era) {
 }
 
 module.exports = {
-  ERA_IMAGES, FALLBACK, THUMB_BASE, THUMB_FALLBACK,
+  ERA_IMAGES, FALLBACK, IMAGE_UNAVAILABLE, THUMB_BASE, THUMB_FALLBACK,
   EVENT_ART, PERSON_ART, PERSON_THUMB, IMG_BASE, artAsset, eraImage, personThumb, eventImage, eventImageThumb, personImage, personImageThumb, altArt, nextArt, remotePerson, remoteEvent
 };

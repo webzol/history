@@ -81,7 +81,7 @@ Page({
     }
   },
 
-  // 远端专属图加载失败 → 换备用 jsDelivr 域名重试一次；再失败则露出垫底时代图
+  // 远端专属图优先切换备用域名，所有来源失败时显示通用兜底图。
   onHeadImgErr() {
     const alt = nextArt(this.data.headImg);
     if (alt) this.setData({ headImg: alt });
@@ -92,8 +92,8 @@ Page({
     const index = this.data.relatedPersons.findIndex((p) => p.id === id);
     if (index < 0) return;
     const item = this.data.relatedPersons[index];
-    // 换备用 jsDelivr 域名重试一次；仍失败则置回垫底图（img === fallback 时上层隐藏）
-    this.setData({ ['relatedPersons[' + index + '].img']: nextArt(item.img) || item.fallback });
+    const src = nextArt(item.img);
+    if (src) this.setData({ ['relatedPersons[' + index + '].img']: src });
   },
 
   toggleCollect() {

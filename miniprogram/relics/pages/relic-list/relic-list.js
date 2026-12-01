@@ -1,5 +1,6 @@
 const font = require('../../../utils/font.js');
 const share = require('../../../utils/share.js');
+const { IMAGE_UNAVAILABLE } = require('../../../utils/eraImages.js');
 const relicData = require('../../relicData.js');
 const { ERAS, TYPES, detailPath, shareMessage } = require('../../catalog.js');
 
@@ -116,16 +117,16 @@ Page({
     this.buildCateCards();
   },
 
-  // 分类封面 CDN 失败换备用域一次
+  // 分类封面先尝试可用缩略图与备用域名。
   onCateThumbError(e) {
     const { index: i, key, src } = e.currentTarget.dataset;
     const card = this.data.cateCards[i];
-    if (!card || card.key !== key || (card.art || card.thumb) !== src) return;
+    if (!card || card.key !== key || (card.art || card.thumb) !== src || src === IMAGE_UNAVAILABLE) return;
     if (card.art) {
-      this.setData({ [`cateCards[${i}].art`]: '' });
+      this.setData({ [`cateCards[${i}].art`]: card.thumb ? '' : IMAGE_UNAVAILABLE });
       return;
     }
-    const alt = relicData.thumbAlt(card.thumb);
+    const alt = relicData.thumbAlt(card.thumb) || IMAGE_UNAVAILABLE;
     this.setData({ [`cateCards[${i}].thumb`]: alt });
   },
 

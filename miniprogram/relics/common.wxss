@@ -33,6 +33,10 @@
   width: 88rpx;
   height: 72rpx;
 }
+.relic-placeholder-failed {
+  width: 176rpx;
+  height: 132rpx;
+}
 .relic-placeholder-label {
   color: #64594D;
   font-size: calc(20rpx * var(--fs, 1));

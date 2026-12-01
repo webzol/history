@@ -1067,7 +1067,9 @@ console.log('== 资料库 ==');
   tap(archive, 'onGroupCoverErr', { key: 'events', index: 2 });
   ok(archive.data.rows[2].cover.startsWith('https://gcore.jsdelivr.net/'), '资料库分类题图失败后换备用域名');
   tap(archive, 'onGroupCoverErr', { key: 'events', index: 2 });
-  eq(archive.data.rows[2].cover, '/assets/palace.jpg', '资料库分类题图双域失败显示本地图');
+  eq(archive.data.rows[2].cover, '/assets/image-unavailable.png', '资料库分类题图双域失败显示全局兜底图');
+  tap(archive, 'onGroupCoverErr', { key: 'events', index: 2 });
+  eq(archive.data.rows[2].cover, '/assets/image-unavailable.png', '全局兜底图失败时停止重试');
   eq(archive.data.stats.figuresText, '5,242', '首屏人物统计与人物组一致');
   eq(archive.data.stats.eventsText, '1,200', '首屏事件统计与事件组一致');
 
@@ -2319,6 +2321,7 @@ console.log('== 文物分包 ==');
   eq(detail.data.degraded, true, '批量件清晰图双域失败保留缩略图');
   tap(detail, 'onThumbError', { src: detail.data.relic.imageThumb });
   eq(detail.data.relic.imageThumb, '', '缩略图也受阻后降级占位');
+  eq(detail.sharePayload().img, '/assets/image-unavailable.png', '文物详情大小图都失败时使用全局兜底图');
   assertSharePanel(detail, {
     kicker: '文物 · ' + detail.data.relic.period,
     pathTail: 'relic-detail?id=' + templateId

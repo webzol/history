@@ -3,7 +3,7 @@ const font = require('../../utils/font.js');
 const apk = require('../../utils/apkData.js');
 const archiveImages = require('../../utils/archiveImages.js');
 const archiveArt = require('../../utils/archiveArt.js');
-const { altArt, nextArt } = require('../../utils/eraImages.js');
+const { nextArt } = require('../../utils/eraImages.js');
 const store = require('../../utils/store.js');
 const entries = require('../../utils/entries.js');
 const qrshare = require('../../utils/qrshare.js');
@@ -284,9 +284,10 @@ Page({
     feedback.toast({ title: on ? '已收藏' : '已取消收藏', icon: 'none' });
   },
 
-  // 条目画片（远端图）加载失败 → 换备用 jsDelivr 域名重试一次；再失败置空隐藏画片（露出纯文字版式）
+  // 条目画片优先切换备用域名，所有来源失败时显示通用兜底图。
   onArtErr() {
-    this.setData({ art: altArt(this.data.art) });
+    const src = nextArt(this.data.art);
+    if (src) this.setData({ art: src });
   },
 
   goBack() {

@@ -81,7 +81,7 @@ Page({
     feedback.toast({ title: on ? '已收藏' : '已取消收藏', icon: 'none' });
   },
 
-  // 远端专属图加载失败 → 换备用 jsDelivr 域名重试一次；再失败则隐藏该图（头卡露纸底/行图隐藏）
+  // 远端专属图优先切换备用域名，所有来源失败时显示通用兜底图。
   onHeadImgErr() {
     const alt = nextArt(this.data.headImg);
     if (alt) this.setData({ headImg: alt });

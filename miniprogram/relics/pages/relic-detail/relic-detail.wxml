@@ -27,7 +27,8 @@
         <text class="object-date">{{relic.date}}</text>
         <view class="relic-cover object-cover" style="padding-top: {{relic.imageRatio}}%;">
           <view wx:if="{{!imageReady}}" class="relic-image-placeholder" aria-hidden="true">
-            <image class="relic-placeholder-icon" src="/relics/assets/image-placeholder.png" mode="aspectFit"></image>
+            <image wx:if="{{degraded && !relic.imageThumb}}" class="relic-placeholder-failed" src="/assets/image-unavailable.png" mode="aspectFit"></image>
+            <image wx:else class="relic-placeholder-icon" src="/relics/assets/image-placeholder.png" mode="aspectFit"></image>
             <text wx:if="{{!degraded}}" class="relic-placeholder-label">图片加载中</text>
           </view>
           <image wx:if="{{!imageReady && relic.imageThumb}}" class="object-image" src="{{relic.imageThumb}}" mode="aspectFit"

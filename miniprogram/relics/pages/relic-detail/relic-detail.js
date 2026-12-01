@@ -1,5 +1,6 @@
 const font = require('../../../utils/font.js');
 const share = require('../../../utils/share.js');
+const { IMAGE_UNAVAILABLE } = require('../../../utils/eraImages.js');
 const qrshare = require('../../../utils/qrshare.js');
 const relicData = require('../../relicData.js');
 const { LIST_PATH, detailUrls, shareMessage } = require('../../catalog.js');
@@ -99,7 +100,7 @@ Page({
       title: relic.title,
       desc: relic.description,
       // 复用已显示的来源，主图双域受阻时直接用缩略图。
-      img: this.data.degraded ? relic.imageThumb || '/assets/palace.jpg' : relic.image,
+      img: this.data.degraded ? relic.imageThumb || IMAGE_UNAVAILABLE : relic.image,
       imgFallback: relic.imageThumb,
       coverFit: 'contain',
       // 与 onShareAppMessage 同源（catalog.shareMessage），转发路径只有一处定义
