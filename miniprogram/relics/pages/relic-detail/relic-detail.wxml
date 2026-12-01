@@ -26,7 +26,10 @@
         <text class="object-name" aria-role="heading">{{relic.title}}</text>
         <text class="object-date">{{relic.date}}</text>
         <view class="relic-cover object-cover" style="padding-top: {{relic.imageRatio}}%;">
-          <image wx:if="{{!imageReady}}" class="relic-image-placeholder" src="/relics/assets/image-placeholder.png" mode="aspectFit" aria-hidden="true"></image>
+          <view wx:if="{{!imageReady}}" class="relic-image-placeholder" aria-hidden="true">
+            <image class="relic-placeholder-icon" src="/relics/assets/image-placeholder.png" mode="aspectFit"></image>
+            <text wx:if="{{!degraded}}" class="relic-placeholder-label">图片加载中</text>
+          </view>
           <image wx:if="{{!imageReady && relic.imageThumb}}" class="object-image" src="{{relic.imageThumb}}" mode="aspectFit"
             binderror="onThumbError" data-src="{{relic.imageThumb}}" aria-hidden="true"></image>
           <image wx:if="{{!degraded}}" class="object-image {{imageReady ? '' : 'object-image-pending'}}" src="{{relic.image}}" mode="aspectFit"

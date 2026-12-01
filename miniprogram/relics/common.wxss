@@ -22,11 +22,21 @@
 .relic-cover { position: relative; overflow: hidden; }
 .relic-image-placeholder {
   position: absolute;
-  top: 50%;
-  left: 50%;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4rpx;
+}
+.relic-placeholder-icon {
   width: 88rpx;
   height: 72rpx;
-  transform: translate(-50%, -50%);
+}
+.relic-placeholder-label {
+  color: #64594D;
+  font-size: calc(20rpx * var(--fs, 1));
+  line-height: 1.3;
 }
 .cover-fade {
   position: absolute;
