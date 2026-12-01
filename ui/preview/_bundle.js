@@ -6587,6 +6587,16 @@ const CARD = '#F9F3E9';
 const MUTED = '#746456';
 const CINNABAR = '#943B30';
 
+// 这些史事的题图主体是人物画像，资料库匹配到同一图时也沿用画像取景。
+const PORTRAIT_EVENT_ART = new Set([
+  'banchao', 'caopi', 'chairong', 'fuhao-1200', 'guangwu', 'han-wudi', 'jurchen-1115',
+  'ming-establish', 'ming-wang-1644', 'nan-tang-975', 'newculture-1915', 'ningwang-1519',
+  'qi-huan-gong', 'qidan-916', 'qingli-1043', 'sanguozhi-290', 'simaqian-shiji', 'wuzetian',
+  'xinjiang-1878', 'xixia-1038', 'yuan-establish', 'zhangjuzheng-1581', 'zhenguan-627',
+  'zhougong-lizhi', 'zhuwen', 'zuchongzhi'
+]);
+const LOWER_PORTRAIT_ART = new Set(['guo-shoujing', 'zeng-guofan', 'zhang-heng', 'zhao-kuangyin']);
+
 // 主标题和名句用楷体，落款用宋体。
 const KAI = '"Kaiti SC", "STKaiti", "KaiTi", serif';
 const SONG = '"Songti SC", "STSong", "SimSun", serif';
@@ -6830,6 +6840,31 @@ function drawCropped(ctx, img, x, y, width, height) {
   ctx.drawImage(img, (img.width - sw) / 2, (img.height - sh) / 2, sw, sh, x, y, width, height);
 }
 
+function portraitFraction(src) {
+  const match = /\/(persons|personart|events|eventart|archive\/(?:figures|emperors)|paintings)\/([^/]+)\.jpg$/.exec(src);
+  if (!match) return 0;
+  const [, group, name] = match;
+  if (LOWER_PORTRAIT_ART.has(name)) return 1;
+  if (group === 'events' || group === 'eventart') return PORTRAIT_EVENT_ART.has(name) ? 0.82 : 0;
+  if (group === 'paintings' && name !== 'chunqiu') return 0;
+  return 0.82;
+}
+
+function drawPortraitCover(ctx, img, x, y, width, height, fraction) {
+  // 以原图顶部为起点。竖幅缩小到画心内，保留头冠、眉眼和上身。
+  const sourceHeight = Math.min(img.height, Math.max(img.height * fraction, img.width * height / width));
+  const scale = Math.min(width / img.width, height / sourceHeight);
+  const w = img.width * scale;
+  const h = sourceHeight * scale;
+  const left = x + (width - w) / 2;
+  const top = y + (height - h) / 2;
+  ctx.save();
+  roundRectPath(ctx, left, top, w, h, 4);
+  ctx.clip();
+  ctx.drawImage(img, 0, 0, img.width, sourceHeight, left, top, w, h);
+  ctx.restore();
+}
+
 function washMountains(ctx, top, color, mirrored) {
   ctx.save();
   ctx.translate(mirrored ? W : 0, top);
@@ -6958,6 +6993,7 @@ function paintPoster(ctx, share, getImage = peekImg) {
   const itemCover = share.imgLocal && getImage(share.imgLocal);
   const cover = itemCover || getImage(FALLBACK_COVER);
   const containCover = itemCover && share.coverFit === 'contain';
+  const portrait = itemCover && !containCover ? portraitFraction(share.imgLocal) : 0;
   if (cover && cover.width && cover.height) {
     if (containCover) {
       const scale = Math.min((width - 20) / cover.width, 94 / cover.height);
@@ -6970,6 +7006,8 @@ function paintPoster(ctx, share, getImage = peekImg) {
       ctx.clip();
       ctx.drawImage(cover, left, top, w, h);
       ctx.restore();
+    } else if (portrait) {
+      drawPortraitCover(ctx, cover, x, y, width, 109, portrait);
     } else {
       ctx.globalAlpha = 0.86;
       drawCropped(ctx, cover, x, y, width, 109);
@@ -6977,12 +7015,13 @@ function paintPoster(ctx, share, getImage = peekImg) {
     }
   }
   if (!containCover) {
-    const fade = ctx.createLinearGradient(0, 108, 0, 154);
+    const fadeTop = portrait ? 127 : 108;
+    const fade = ctx.createLinearGradient(0, fadeTop, 0, 154);
     fade.addColorStop(0, 'rgba(249, 243, 233, 0)');
     fade.addColorStop(0.58, 'rgba(249, 243, 233, 0.76)');
     fade.addColorStop(1, CARD);
     ctx.fillStyle = fade;
-    ctx.fillRect(x, 108, width, 46);
+    ctx.fillRect(x, fadeTop, width, 154 - fadeTop);
   }
 
   ctx.textAlign = 'center';

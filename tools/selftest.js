@@ -2999,6 +2999,22 @@ console.log('== 朋友圈分享 ==');
   eq(images[0], [seal, 229 - 27 * 114 / 197, 298, 27 * 114 / 197, 27], '史载印放在名句右侧');
   eq(images[1], [code, 181, 329, 52, 52], '小程序码完整绘入，不裁切或拉伸');
   ok(rows.every((row) => !row.label.includes('扫一扫')), '海报码图下方不显示提示语');
+
+  const sample = { width: 480, height: 360 };
+  const coverDraw = (src, coverFit) => {
+    images.length = 0;
+    qrshare.paintPoster(ctx, { title: '共此卷', imgLocal: src, coverFit }, (id) => id === src ? sample : null);
+    return images[0].slice(1);
+  };
+  const hong = coverDraw('https://gcore.jsdelivr.net/gh/webzol/history@main/miniprogram/data/img/persons/hong-xiuquan.jpg');
+  eq(hong.slice(0, 3), [0, 0, 480], '洪秀全题图从顶部绘制，完整保留原图横向画面');
+  ok(hong[3] >= 295 && hong[3] < 360 && Math.abs(hong[4] + hong[6] / 2 - 130) < 0.01,
+    '画像保留超过八成的原图高度，画心水平居中');
+  eq(coverDraw('/data/img/events/ming-establish.jpg')[1], 0, '使用画像的史事题图从顶部绘制');
+  eq(coverDraw('/data/img/archive/emperors/sample.jpg')[1], 0, '资料库帝王画像从顶部绘制');
+  eq(coverDraw('/data/img/persons/zeng-guofan.jpg')[3], 360, '主体位于下侧的人物图保留全图');
+  ok(coverDraw('/assets/paintings/tang.jpg')[1] > 0, '朝代场景题图居中裁切');
+  eq(coverDraw('/data/img/relics/49379.jpg', 'contain').length, 4, '文物题图保留完整原图');
 }
 
 // ---------------------------------------------------------------------------

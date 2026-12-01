@@ -262,3 +262,9 @@
 ```text
 Asset for 阅史记: create a Chinese classical shanshui ink-wash loading illustration, a small pavilion with traditional upturned eaves, hints of pine and soft misty distant mountains, on light warm xuan paper. Broad compact landscape silhouette gently fading into a uniform warm paper #F3EFE6 at all edges. Distilled Song-style brushwork in restrained warm gray ink, recognizable in a 110px wide mobile placeholder, low contrast but legible. One illustration, horizontal 3:2, centered composition with generous margins; no text, characters, seals, logos, frame or watermark. This is a decorative loading illustration, without depicting a specific collection item.
 ```
+
+## 2026-12-01 · 共此卷人物题图保留上半身
+
+- 洪秀全原图为 480 × 360，旧版 217 × 109 画心居中裁切时从原图第约 59 行开始，截掉眉眼。海报现在依据实际加载的题图来源识别人物画像，从原图顶部取景，至少保留 82% 的高度与完整横向范围。较竖的原画等比收窄，底部渐隐后移。曾国藩等主体偏下的照片使用全幅。
+- 逐张巡看 72 张人物、100 张史事、24 张朝代题图，识别以画像为主体的史事及共用素材。资料库人物和帝王配图使用同一取景规则。场景和通用备用卷首居中取景，文物照沿用完整装裱。题图文件自身已缺失的部分无法由画布恢复。
+- Chrome 从五类详情页打开并导出实际 Canvas，复核八张海报及通用备用卡。新增回归断言覆盖洪秀全、主体靠下的画像、史事、资料库、朝代与文物。交互自测 34,608 项及 16 页静态校验通过。无新增图片请求和 `setData`，微信真机相册导出待复测。
