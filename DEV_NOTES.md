@@ -195,3 +195,12 @@
 - 以主分支 `0660eeb6` 为基线，继承 8,037 件新版馆藏。统一页面、开发者工具项目名、好友及朋友圈标题、Canvas 落款与备用卡，沿用 AppID、分享路径和已有存储键。
 - 微信原生编译器通过 19 份 WXML、21 份 WXSS。34,585 项交互自测、14 项隐私自测、16 页静态校验和 42 张浏览器回归截图通过。浏览器走五类详情的正常分享入口，导出 1170×1908 图片并检查 Canvas 绘制文本。
 - 主包 762.2 KB，媒体 189.9 KB，沿用原来的图片和取数链路。微信开发者工具界面编译和真机复核待做，当前工具 CLI 服务端口关闭。微信入口及转发卡片由平台显示的账号名需在公众平台同步。
+
+## 2026-12-03 · 内容授权核查与轻量后端方案
+
+- 资料库 39,067 条由 `org.raphets.history`（《中华历史》）APK 导入，包含辞条正文、现代译文、注释和赏析。仓库和公开应用页面未找到整库再分发授权。后续迁移以已确认可使用的条目为范围。古籍原文与现代译注、整理版本分别核对。来源见 `tools/import_apk_data.py` 和 [应用商店页面](https://r.app.xiaomi.com/details?id=org.raphets.history)。
+- `miniprogram/assets/paintings/SOURCES.md` 中多张首页、朝代、人物、史事和资料库配图标为未确认授权。排查范围含详情、列表缩略和分享卡复用图。文物分包已有来源台账 `docs/relic-sources.json`，新增条目沿用克利夫兰 `CC0` 和大都会 `isPublicDomain` 的筛选口径。馆方政策见 [克利夫兰](https://www.clevelandart.org/open-access) 和 [大都会](https://www.metmuseum.org/policies/frequently-asked-questions-image-and-data-resources)。
+- 资料库、馆藏和热更主库目前直接请求 jsDelivr，首页「历史上的今天」直接请求 60s API。该接口文档注明上游为百度百科，未核实返回正文的转载授权。迁移时核对旧 GitHub 文件、jsDelivr 路径及缓存仍可访问的范围。参考入口为 `utils/apkData.js`、`relics/relicData.js`、`utils/remote.js` 和 `utils/api.js`。接口来源见 [60s API 文档](https://docs.60s-api.viki.moe/254044388e0)。
+- 后端拟复用自有服务器。第一版从一个已确认可使用的文字栏目开始，小程序用一个 `request.js` 管理请求，服务端用一个 Node.js 入口访问私有 SQLite，提供列表分页和按条读取，加基础限流。上游地址、密钥和完整数据留在服务端。客户端能观察自身请求以及已经收到的内容。
+- 配置按文字试点估算为 Linux 2 核、2 GB 内存、40 GB SSD、3 Mbps 公网带宽。确认现有服务器的可用内存、磁盘及带宽后再选容量。若与 WordPress 等站点共用，新购时按 4 GB 内存起步。文字试点保留现有图片分发方式，后续根据图片授权和实际流量评估迁移范围。
+- 待确认服务器系统、空闲资源及已备案 HTTPS 接口域名，并在小程序平台配置 `request` 合法域名。本次只完成仓库和公开条款核查及方案记录，后端代码、数据迁移和真机验证待做。
