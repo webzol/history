@@ -348,7 +348,7 @@ const pages = {};
 let currentFile = '';
 
 global.App = (cfg) => cfg;
-global.getApp = () => ({ globalData: { appName: '阅史记' } });
+global.getApp = () => ({ globalData: { appName: '历史一页' } });
 global.Page = (cfg) => {
   pages[currentFile] = instantiate(cfg, currentFile);
   return cfg;
@@ -895,9 +895,9 @@ console.log('== 我的 ==' );
   eq(last('showToast').title, '暂无网络，稍后再试', '检查更新离线提示');
   eq(p.data.updating, false, '检查更新失败后状态复位');
 
-  // 关于阅史记（数据/素材/关于三合一）
+  // 关于历史一页（数据/素材/关于三合一）
   tap(p, 'onAbout');
-  ok(p.data.info.open && p.data.info.title === '关于阅史记', '关于阅史记弹层');
+  ok(p.data.info.open && p.data.info.title === '关于历史一页', '关于历史一页弹层');
   const aboutText = p.data.info.paragraphs.join('');
   ok(aboutText.indexOf('史事 100') >= 0, '关于弹层含数据统计');
   ok(aboutText.indexOf('公开网络') >= 0 && aboutText.indexOf('删除') >= 0, '关于弹层含素材来源一句话声明');
@@ -2599,7 +2599,7 @@ console.log('== 朋友圈分享 ==');
     rows.push({ label, x, y, width: this.measureText(label).width });
   };
   qrshare.paintPoster(ctx, {
-    kicker: '阅史记 · 资料库',
+    kicker: '历史一页 · 资料库',
     title: '这是一条用来验证题名折行和省略效果的长资料标题',
     desc: '这是一段用于验证分享卡摘要换行的内容。'.repeat(4),
     quote: '这是一段用于验证分享卡印刷版心的名句。'.repeat(4),

@@ -1,4 +1,4 @@
-"""Static checks for the 史页 WeChat mini program.
+"""Static checks for the 历史一页 WeChat mini program.
 
 Usage:
     python tools/validate_miniprogram.py

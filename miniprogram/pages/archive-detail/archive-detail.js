@@ -309,7 +309,7 @@ Page({
     const item = this.data.item;
     return {
       kicker: this.data.kicker || '资料库',
-      title: item ? item.title : '阅史记资料库',
+      title: item ? item.title : '历史一页资料库',
       desc: item ? item.summary || '' : '',
       img: this.data.art || this.data.cover || '',
       imgFallback: this.data.cover || '/assets/palace.jpg',
@@ -325,7 +325,7 @@ Page({
   onShareAppMessage() {
     const item = this.data.item;
     return {
-      title: item ? `阅史记 · ${item.title}` : '阅史记 · 资料库',
+      title: item ? `历史一页 · ${item.title}` : '历史一页 · 资料库',
       path: this.sharePayload().path
     };
   },

@@ -205,7 +205,7 @@ function open(page) {
     share: {
       open: true,
       kicker: payload.kicker || '',
-      title: payload.title || '阅史记',
+      title: payload.title || '历史一页',
       desc: payload.desc || '',
       img: payload.img || '',
       imgLocal: '',  // 题图源（就绪后重绘；空则画预置卷首兜底图）
@@ -449,7 +449,7 @@ function paintPoster(ctx, share, getImage = peekImg) {
     ctx.fillText(kicker, W / 2, 151);
   }
 
-  const title = share.title || '阅史记';
+  const title = share.title || '历史一页';
   const shortTitle = Array.from(title).length <= 2;
   let size = shortTitle ? 43 : 29;
   ctx.font = 'bold ' + size + 'px ' + KAI;
@@ -504,7 +504,7 @@ function paintPoster(ctx, share, getImage = peekImg) {
   const footer = [
     ['date', share.dateText, 342, INK],
     ['lunar', share.lunarText, 357, MUTED],
-    ['book', '阅史记 · 一页一页读历史', share.dateText ? 372 : 357, MUTED]
+    ['book', '历史一页 · 一页一页读历史', share.dateText ? 372 : 357, MUTED]
   ];
   footer.forEach(([icon, label, baseline, color]) => {
     if (!label) return;

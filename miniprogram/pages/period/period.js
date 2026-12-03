@@ -151,7 +151,7 @@ Page({
     const period = this.data.period;
     return {
       kicker: period ? period.title || '朝代' : '朝代',
-      title: period ? period.name : '阅史记',
+      title: period ? period.name : '历史一页',
       desc: period ? period.desc || '' : '',
       img: period ? period.img || '' : '',
       imgFallback: '/assets/palace.jpg',
@@ -162,7 +162,7 @@ Page({
   onShareAppMessage() {
     const period = this.data.period;
     return {
-      title: period ? `${period.name} · 阅史记` : '阅史记',
+      title: period ? `${period.name} · 历史一页` : '历史一页',
       path: this.sharePayload().path
     };
   },

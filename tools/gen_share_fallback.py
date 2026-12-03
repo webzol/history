@@ -47,7 +47,7 @@ Promise.all(Object.entries(IMAGES).map(([name, src]) => new Promise((resolve, re
   const ctx = canvas.getContext('2d');
   ctx.scale(2, 2);
   paintPoster(ctx, {
-    kicker: '阅史记',
+    kicker: '历史一页',
     title: '共此卷',
     desc: '以千年为卷轴，读万古事。',
     quote: '究天人之际，通古今之变，成一家之言。',

@@ -117,7 +117,7 @@ Page({
   },
 
   onShareAppMessage() {
-    return { title: '阅史记 · 时间轴上的中国', path: '/pages/timeline/timeline' };
+    return { title: '历史一页 · 时间轴上的中国', path: '/pages/timeline/timeline' };
   },
 
   onShareTimeline() {

@@ -1,12 +1,12 @@
-# 史页 · 开发交接说明（先读我）
+# 历史一页 · 开发交接说明（先读我）
 
-**最后更新：2026-11-27（Asia/Shanghai）**
+**最后更新：2026-12-03（Asia/Shanghai）**
 
 ## 0. 一句话
 
-「史页」是一个中国历史微信小程序，覆盖古代史与近现代史。当前视觉方向以用户上传的参考图为准：**浅米宣纸 + 淡墨书法暗纹 + 大圆角白卡 + 手绘建筑插画 + 浅色功能磁贴 + 朱砂小印章 + 底部四栏**。
+「历史一页」是一个中国历史微信小程序，覆盖古代史与近现代史。当前视觉方向以用户上传的参考图为准：**浅米宣纸 + 淡墨书法暗纹 + 大圆角白卡 + 手绘建筑插画 + 浅色功能磁贴 + 朱砂小印章 + 底部四栏**。
 
-> **品牌更名（2026-11-11 起）**：产品名由「史页」更名为「**阅史记**」——首页字标、页面内文案、全部分享标题均已使用「阅史记」；本文档与内部存储 key（`shige_*`）仍沿用旧名「史页」作为历史称呼，**新增面向用户的文案一律写「阅史记」**。
+> **品牌更名（2026-12-03）**：产品名统一为「**历史一页**」，此前曾用「史页」和「阅史记」。用户可见文案使用新名称，内部存储 key 沿用 `shige_*` 以兼容已有数据。
 
 当前已有：
 
@@ -14,7 +14,7 @@
 
 - 高保真网页首页：`ui/reference/home-v3.html`
 - 原生小程序（13 主包页 + **3 文物分包页**全部落地）：首页 / 时间轴 / 发现 / 我的 + 人物、事件、**朝代**详情页 + 搜索页 + 收藏、足迹独立页 + **资料库首页/列表/详情**；文物列表/详情/旧分享入口在 `miniprogram/relics/` 普通分包（60 件，见下）；数据=本地真实历史种子 `miniprogram/data/history.js`（100 史事 / 89 人物 / 24 朝代 / 2 专题 + 今日史事日期库 16 组），并叠加 **jsDelivr 远端热更**：`utils/historyData.js` 数据中枢统一供数，远端 JSON（`data/history.json`，由 `tools/build_data_json.js` 生成——**改数据后必须重建并提交**）；「我的」页「检查内容更新」可 purge jsDelivr 缓存即时生效（`purge.jsdelivr.net` 需白名单）；热更数据在 `utils/remote.js` 内存缓存（首读 storage，稳态切页零 IO 零 stringify，「清除缓存」会 resetMemory）。首页「历史上的今天」板块走 **60s API**（`utils/api.js`，天级缓存 6h，失败自动隐藏板块）。**首页两条「今日」内容均为每日随机（2026-10-25）**：`api.pickDaily` 以公历月日为种子做确定性抽取——同一天所有用户看到同一条、隔天自动换，不是每次点击重随机。「今日史事」hero 卡在日期库 16 组匹配日按库显示（真实历史今天），其余日子从全部 100 史事里每日随机抽一条（不再固定回退 dailyFallback，抽取异常才兜底）；60s 板块精选也从「固定取第一条有描述的」改为每日随机。在线域名白名单：`cdn.jsdelivr.net`、`purge.jsdelivr.net`、`60s.viki.moe`。
-- 「史页资料库」：APK 数据 39,067 条（辞条 13,287 / 人物 4,869 / 事件 705 / 帝王 373 / 战争 466 / 三国纪事 29 / 名句 677 / 文言辞条 3,889 / 诗文名句 3,955 / 诗文全文 10,817），入口在发现页；数据放 `miniprogram/data/apk/`，由 `project.config.json` 的 `packOptions.ignore` 排除出主包，`utils/apkData.js` 通过 jsDelivr 按需加载（内存 + 7 天本地缓存；单文件 ≤1.5MB，资料库总预算 5MB，超预算先淘汰旧分卷）。**首屏提速（2026-10-24）**：每个栏目索引拆成 `head.json`（`{total, step:200, parts, items}`，前 200 条，~15–30KB，列表页首屏只拉这一份）+ `part-N.json`（剩余条目每 200 条一块，首屏渲染后后台 **4 并发限流**补齐；请求失败/403 自动重试一次——jsDelivr 对突发请求会 403 限流）；`index.json` 保留作拆分输入与旧版回退。**不断层交付（2026-10-31）**：分块合并只取「head + 连续成功前缀」，个别分块失败绝不让后面的分块顶上来开中段空洞；失败分块按 1.5s/4s 退避自动重试两轮，每接上一块就再回调一次（`info.loaded`=已载入条数），列表平滑生长；**残缺索引绝不写缓存**（全部到齐才写，否则断层随 7 天缓存长期存在）；补齐受阻时列表页显示「分块补齐受阻 · 点按重试」。本地缓存 key 为 `shige_apk_v3_*`（分块布局变更时须升版本号整体失效）。全部栏目统一为「列表索引 + 详情分卷」：索引固定列 `[id,title,meta,summary,shard]`（摘要 44 字），`00.json`… 为详情分卷（非诗文 ≤180 条 / ≤320KB，诗文 ≤120 条 / ≤320KB）；列表只加载索引，详情按 `shard` 只加载一册。拆分工具 `tools/split_apk_index.js`（幂等，改索引数据后重跑）。原始 APK/DB 在 `import/`，不提交。
+- 「历史一页资料库」：APK 数据 39,067 条（辞条 13,287 / 人物 4,869 / 事件 705 / 帝王 373 / 战争 466 / 三国纪事 29 / 名句 677 / 文言辞条 3,889 / 诗文名句 3,955 / 诗文全文 10,817），入口在发现页；数据放 `miniprogram/data/apk/`，由 `project.config.json` 的 `packOptions.ignore` 排除出主包，`utils/apkData.js` 通过 jsDelivr 按需加载（内存 + 7 天本地缓存；单文件 ≤1.5MB，资料库总预算 5MB，超预算先淘汰旧分卷）。**首屏提速（2026-10-24）**：每个栏目索引拆成 `head.json`（`{total, step:200, parts, items}`，前 200 条，~15–30KB，列表页首屏只拉这一份）+ `part-N.json`（剩余条目每 200 条一块，首屏渲染后后台 **4 并发限流**补齐；请求失败/403 自动重试一次——jsDelivr 对突发请求会 403 限流）；`index.json` 保留作拆分输入与旧版回退。**不断层交付（2026-10-31）**：分块合并只取「head + 连续成功前缀」，个别分块失败绝不让后面的分块顶上来开中段空洞；失败分块按 1.5s/4s 退避自动重试两轮，每接上一块就再回调一次（`info.loaded`=已载入条数），列表平滑生长；**残缺索引绝不写缓存**（全部到齐才写，否则断层随 7 天缓存长期存在）；补齐受阻时列表页显示「分块补齐受阻 · 点按重试」。本地缓存 key 为 `shige_apk_v3_*`（分块布局变更时须升版本号整体失效）。全部栏目统一为「列表索引 + 详情分卷」：索引固定列 `[id,title,meta,summary,shard]`（摘要 44 字），`00.json`… 为详情分卷（非诗文 ≤180 条 / ≤320KB，诗文 ≤120 条 / ≤320KB）；列表只加载索引，详情按 `shard` 只加载一册。拆分工具 `tools/split_apk_index.js`（幂等，改索引数据后重跑）。原始 APK/DB 在 `import/`，不提交。
 - **文物分包（relics，普通分包）**：`miniprogram/relics/`，3 页（`relic-list` 列表 / `relic-detail` 详情 / `relic-share` 旧分享入口，`onReady` 转详情并带 `share=1`）。入口在首页四磁贴下方的「文物」横卡（`pages/home` 的 `goRelics`），点入口才下载分包（无预下载）。**目录 60 件**：青铜 / 陶瓷 / 玉器 / 书画各 15 件，时代筛选已补北魏、隋，按年代先后排列在 `relics/catalog.js`（含 title/type/eras/period/date/material/dimensions/accession/description/imageRatio/imageNote）。馆方与授权由 `sourceFor(id)` 按 id 前缀推导——`cma-` 前缀为克利夫兰艺术博物馆（CC0），其余为大都会艺术博物馆（公有领域）；详情页配图说明按其结果渲染，不再写死「公有领域」。列表 8 条一屏、器类 × 时代双筛选走自定义暖白底部弹层、行卡只传 `id/title/period/type/thumb`。**配图留在分包内**（`relics/assets/thumb-*.jpg` 200×144 / `detail-*.jpg` 长边 ≤490），离线可读；`imageRatio` 必须等于详情图实际高宽比 ×100，页面按它撑图框。配图与 `docs/relic-sources.json` 由 `node tools/fetch_relic_assets.js`（大都会与克利夫兰作品详情 API，核对授权与馆藏号）+ `python tools/prepare_relic_images.py` 复现，输出先落 `tmp/relic-import-*` 供复核再入包（`tmp/` 不提交）。`miniprogram/relics/catalog.js` 与配图一致性由 `python tools/validate_miniprogram.py` 静态校验。
 - **在线文物试点**：已有 60 件离线文物，开发分支另有 12 件在线文物。清单和按器类、时代分卷的分页先后按需取数，详情按 ID 获取。在线数据与配图位于 `miniprogram/data/relics/v1/`，排除出包，故包内媒体维持 1001.5 KB。记录生成、验证、弱网降级与 `@main` 接入条件见 [文物数据交接](docs/RELIC_DATA.md)。
 - 收藏 / 浏览足迹已落地（本地存储，utils/store.js，收藏行支持长按移出）；「我的」页各只展示前 3 条，>3 条时「查看全部」进独立分类页，独立页支持清空；分享已接入各页。**资料库条目已接入（2026-10-25）**：资料详情页有「收藏此资料」按钮、浏览即留足迹；资料条目在存储里带 `info` 展示快照（kind/aType/shard/rawId/cat/meta/title，唯一键 `kind|type|rawId`），收藏/足迹页据此渲染并跳详情，不回查远端数据；收藏/足迹/我的页跳转统一走 `entries.resolveEntry` 给出的 `nav` 链接；收藏页新增「资料」分组（人物/史事/资料）。
@@ -61,7 +61,7 @@
 | 人物详情 | 已实现 | `miniprogram/pages/person/` | 大字人名 + 时代配画底纹头卡、楷体引文、正文段落、相关史事列表（配画缩略图，跳事件详情）；支持古代/近现代双色调 |
 | 事件详情 | 已实现 | `miniprogram/pages/event/` | 头卡右侧装裱画片（按 era 取画，200rpx 白边小画）、大字年份、双色调色条、正文段落、"其时其人"人物卡（时代细部缩略图 + 姓名，跳人物详情）、收藏按钮、回时间轴按钮 |
 | 朝代详情 | 已实现 | `miniprogram/pages/period/` | 配画头卡、时代脉络段、收录史事列表（纪年升序）；home 磁贴/发现页朝代卡均跳此页；24 个朝代均有 PERIOD_META，西晋/秦/南宋等可直接查看 |
-| 发现 | 已实现 | `miniprogram/pages/discover/` | 精选 6 张朝代配画卡（西汉/唐/北宋/明/清/近现代）；顶部「史页资料库」入口（39,067 条）；其余 18 个朝代从首页「朝代」弹层/搜索进入，避免发现页被同质配图淹没；专题长卷、精选史事列表 |
+| 发现 | 已实现 | `miniprogram/pages/discover/` | 精选 6 张朝代配画卡（西汉/唐/北宋/明/清/近现代）；顶部「历史一页资料库」入口（39,067 条）；其余 18 个朝代从首页「朝代」弹层/搜索进入，避免发现页被同质配图淹没；专题长卷、精选史事列表 |
 | 资料库首页 | 已实现 | `miniprogram/pages/archive/` | 资料总量 + 5 个默认收起的分类组（典籍辞条 / 人物 / 事件 / 文献 / 诗文），每组带本地分类题图，点击展开 9+2+3+2+6 个入口；数据来自 `data/archive-meta.js` |
 | 资料库列表 | 已实现 | `miniprogram/pages/archive-list/` | 分类题图横幅 + 搜索 + 60 条分页；只拉 `index.json`（标题/分类/摘要），点条目带 `shard` 进详情；检索用预建小写 haystack（`buildIndex`，13,287 条每键过滤 ~1.5ms，万级条目不卡输入），空结果显示「已在 N 条资料中检索完毕」空态卡；数据走 `utils/apkData.js` |
 | 资料详情 | 已实现 | `miniprogram/pages/archive-detail/` | 按 `shard` 只拉一册详情；分类题图 / 标题 / 结构化正文分段（原文 / 注释 / 译文 / 赏析） / 资料卡键值网格 / 分享；不引用 APK 外部图片，不逐条配图 |
@@ -214,7 +214,7 @@ python tools/validate_miniprogram.py
 - 纤细线性图标
 - 背景必须保留淡墨竖排书法/简牍暗纹
 - 印章一律用 `assets/seal.png`（首页 hero 裁切的"史载"印图片，`tools/crop_seal.py` 可复现）；不要用 CSS/文字手绘印章
-- 首页顶部只保留“史页”字标，不放搜索/菜单；朱砂印章保留在 Hero 插画内
+- 首页顶部只保留“历史一页”字标，不放搜索/菜单；朱砂印章保留在 Hero 插画内
 - 近现代内容必须在首页可见（当前用“百年中国”入口）
 - 事件详情头卡右侧是装裱画片（200rpx 白边小画），不再用全宽横幅；「其时其人」缩略图取 `assets/thumbs/<时代>-1..4.jpg`（由 `assets/paintings/` 原画裁 4 个细部），按行序轮换避免整列重复；有专属绘画的时代不再回退（2026-10-23 补全 15 张：shanggu/xia/shang/zhou/chunqiu/zhanguo/qin/sanguo/xijin/sui/wudai/yuan/liao/xixia/jin，其余未知朝代仍回退 `assets/palace.jpg`）。人物页头卡用时代画作 46% 透明度垫底 + 暖白渐隐；民国/近现代统一用《千里江山图》作山河底色（不误配 1949 开国大典），新中国用《开国大典》。映射统一走 `utils/eraImages.js`（`eraImage` / `personThumb`），不要在页面里另写一份。
 - **人物/事件专属图（2026-10-23 全量覆盖）**：72 位既有人物 + 100 事件均有专属配图（2026-10-30 新增 14 位、10-31 对齐审校新增 3 位暂无专属图，走朝代级回退，可按需补）。取图优先级：本地专属（`assets/personart|eventart/`，10 张）> 远端专属（`data/img/persons|events/<id>.jpg`，162 张，`packOptions.ignore` 排除出主包，经 jsDelivr 提供）> 朝代级回退。**图片域名（2026-10-24 起）必须是 `https://gcore.jsdelivr.net/gh/webzol/history@main/miniprogram/data/img/...`**——`cdn.jsdelivr.net` 已改为对图片二进制一律 301 跳 `raw.githubusercontent.com`（国内不可达、也不在白名单），只有 JS/JSON 文本仍直出，所以资料库/热更 JSON 留在 cdn 域名不动。远端图加载失败走 `eraImages.altArt` 二级域名 `testingcf.jsdelivr.net` 重试一次（person/event/favorites/footprints/profile 五页 `<image binderror>` 已接）。可用 id 清单在 `utils/artRemote.js`（`tools/add_all_art.py` 生成，勿手改）。人物页相关史事行图、收藏/足迹行图也走专属图（`eventImage` / `personImageThumb`）；行图为人物时**整幅画优先**（personart > data/img/persons > 细部裁切 > 朝代细部），细部可能不含人只作兜底；行图槽位一律 `aspectFit` 完整显示。注意：`<image>` 组件不受域名白名单限制，但若改用 `wx.downloadFile` 拉图需把 `gcore.jsdelivr.net` 加入 downloadFile 合法域名（request 白名单为 `cdn.jsdelivr.net`/`purge.jsdelivr.net`/`60s.viki.moe`）；图片更新走 git push（jsDelivr 有缓存，必要时 purge）。
@@ -235,7 +235,7 @@ python tools/validate_miniprogram.py
 - 使用 `rpx`；1px 细线可用 `px`（或 1rpx）。
 - **列表图片一律加 `lazy-load`**（收藏/足迹/我的行图、人物相关史事行图、发现页朝代卡、资料库分类题图等）；新增列表图不写会被首屏并发拖慢。`app.js` onLaunch 3s 后静默预热远端热更 JSON（`hd.refresh`），首屏渲染只依赖本地种子。
 - **列表 setData 只传展示字段**（2026-11-21）：列表数据禁止 `...item` 全量展开或直接透传完整对象——`details` 正文等大字段留在逻辑层，行卡只映射模板渲染所需的字段（按 WXML 实际引用逐字段核对），跳详情一律用 id 回查数据中枢。timeline/period/person/event/discover 五页已按此瘦身（timeline 古代载荷 -51%、period 清 -78%）；行卡保留 `year` 数字（供 selftest 排序断言）。派生量（eraName/span/时代带）先在全量数组上算好再瘦身映射。
-- 自定义导航栏：`navigationStyle: "custom"`；**四个主页面（首页/时间轴/发现/我的）顶部都只保留"史页"类字标，不放搜索/菜单图标**（2026-10-19 用户要求移除时间轴、发现页的搜索/菜单）。详情/列表页顶栏为「返回胶囊 + 短页面名 + 小印」；页面名只写「人物 / 事件 / 朝代 / 搜索 / 收藏 / 足迹 / 资料库」，不再带「史页 · 」前缀，避免和右侧小印挤字。返回胶囊改为 `156×56rpx`（约 2.79:1）的窄纸捻胶囊：暖纸渐变 + 赭金细边 + 内高光，左侧纯 CSS 笔锋箭头（`back-icon` + `back-chevron` + `back-shaft`），中间 1rpx 细分隔线，右侧楷体「返回」；按下 `back-pressed` 轻微缩放。**不再使用 `assets/back-arrow.png` / `mode="widthFix"`**，避免位图比例导致拉伸；箭头与文字用 flex 排布，不依赖绝对定位。小印 `right: 200rpx` 绝对定位，避让微信原生胶囊；标题 `left: 54%`，九页统一（person/event/period/search/favorites/footprints/archive/archive-list/archive-detail）。**例外：事件页（2026-10-23）标题真正居中、右侧紧跟 `assets/seal.png` 小印（`.top-center` 组合），不再用 CSS 字印。**`app.wxss` 在 `max-width: 360px` 下隐藏 `.page .top-seal`，并把 `.page .top-title` 略移到 `left: 56%`，避免小屏上标题、小印和胶囊三者互撞。预览 harness 已按 `mode` 实现 `object-fit`，截图不会再误判变形。
+- 自定义导航栏：`navigationStyle: "custom"`；**四个主页面（首页/时间轴/发现/我的）顶部都只保留对应页面字标，不放搜索/菜单图标**（2026-10-19 用户要求移除时间轴、发现页的搜索/菜单）。详情/列表页顶栏为「返回胶囊 + 短页面名 + 小印」；页面名只写「人物 / 事件 / 朝代 / 搜索 / 收藏 / 足迹 / 资料库」，不再带「历史一页 · 」前缀，避免和右侧小印挤字。返回胶囊改为 `156×56rpx`（约 2.79:1）的窄纸捻胶囊：暖纸渐变 + 赭金细边 + 内高光，左侧纯 CSS 笔锋箭头（`back-icon` + `back-chevron` + `back-shaft`），中间 1rpx 细分隔线，右侧楷体「返回」；按下 `back-pressed` 轻微缩放。**不再使用 `assets/back-arrow.png` / `mode="widthFix"`**，避免位图比例导致拉伸；箭头与文字用 flex 排布，不依赖绝对定位。小印 `right: 200rpx` 绝对定位，避让微信原生胶囊；标题 `left: 54%`，九页统一（person/event/period/search/favorites/footprints/archive/archive-list/archive-detail）。**例外：事件页（2026-10-23）标题真正居中、右侧紧跟 `assets/seal.png` 小印（`.top-center` 组合），不再用 CSS 字印。**`app.wxss` 在 `max-width: 360px` 下隐藏 `.page .top-seal`，并把 `.page .top-title` 略移到 `left: 56%`，避免小屏上标题、小印和胶囊三者互撞。预览 harness 已按 `mode` 实现 `object-fit`，截图不会再误判变形。
 - 底部导航：`app.json` 已启用 `tabBar.custom = true` + `custom-tab-bar/` 组件（2026-10-20）；tab 页间用 `wx.switchTab`，页面常驻（onShow 维持数据新鲜）；跨 tab 的 timeline 分段用 `utils/store.js` 的 pending mode 交接（`?mode=` 在 switchTab 下不可用）。
 - **未经微信开发者工具真机编译**：custom-tab-bar 的安全区 env() 与组件生命周期需真机确认，首次打开开发者工具时优先核对底部栏。
 - 图片全部本地 PNG/JPG；小程序 `<image>` 使用绝对路径 `/assets/...`；宣纸底为 `assets/paper-bg.jpg`（**不要再用 paper-bg.png，已删除**）。

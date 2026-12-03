@@ -79,7 +79,7 @@ Page({
 
   onShareAppMessage() {
     return {
-      title: '我的浏览足迹 · 阅史记',
+      title: '我的浏览足迹 · 历史一页',
       path: '/pages/footprints/footprints'
     };
   },

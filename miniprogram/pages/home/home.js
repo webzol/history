@@ -4,7 +4,7 @@ const store = require('../../utils/store.js');
 const font = require('../../utils/font.js');
 const share = require('../../utils/share.js');
 
-const SHARE_TITLE = '阅史记 · 一页一页读历史';
+const SHARE_TITLE = '历史一页 · 一页一页读历史';
 
 Page({
   data: {

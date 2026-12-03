@@ -190,7 +190,7 @@ Page({
   },
 
   onShareAppMessage() {
-    return { title: '阅史记 · 资料库', path: '/pages/archive/archive' };
+    return { title: '历史一页 · 资料库', path: '/pages/archive/archive' };
   },
 
   onShareTimeline() {

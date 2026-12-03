@@ -117,7 +117,7 @@ Page({
   },
 
   onShareAppMessage() {
-    return { title: '阅史记 · 发现', path: '/pages/discover/discover' };
+    return { title: '历史一页 · 发现', path: '/pages/discover/discover' };
   },
 
   onShareTimeline() {
