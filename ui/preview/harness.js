@@ -85,7 +85,7 @@
     canIUse: function () { return true; },
     onNeedPrivacyAuthorization: function (listener) { privacyListener = listener; },
     getPrivacySetting: function (o) {
-      o.success({ needAuthorization: privacyNeeded, privacyContractName: '《阅史记小程序用户隐私保护指引》' });
+      o.success({ needAuthorization: privacyNeeded, privacyContractName: '《历史一页小程序用户隐私保护指引》' });
     },
     openPrivacyContract: function () { drawModal({ title: '隐私保护指引', content: '此处为网页预览。微信内将打开公众平台配置的正式隐私保护指引。', showCancel: false }); },
     requirePrivacyAuthorize: function (o) {

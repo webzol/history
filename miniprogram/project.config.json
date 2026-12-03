@@ -1,5 +1,5 @@
 {
-  "description": "史页 · 中国历史微信小程序",
+  "description": "历史一页 · 中国历史微信小程序",
   "packOptions": {
     "ignore": [
       {
@@ -89,7 +89,7 @@
   "compileType": "miniprogram",
   "libVersion": "3.4.0",
   "appid": "wx8abc71167197b4b9",
-  "projectname": "shiye",
+  "projectname": "历史一页",
   "miniprogramRoot": "./",
   "condition": {},
   "simulatorPluginLibVersion": {},

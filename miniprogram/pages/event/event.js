@@ -136,7 +136,7 @@ Page({
     const event = this.data.event;
     return {
       kicker: event ? `史事 · ${event.era || ''}` : '史事',
-      title: event ? event.title : '阅史记',
+      title: event ? event.title : '历史一页',
       desc: event ? event.desc || '' : '',
       img: this.data.headImg || '',
       imgFallback: FALLBACK,
@@ -147,7 +147,7 @@ Page({
   onShareAppMessage() {
     const event = this.data.event;
     return {
-      title: event ? `${event.title} · 阅史记` : '阅史记',
+      title: event ? `${event.title} · 历史一页` : '历史一页',
       path: this.sharePayload().path
     };
   },

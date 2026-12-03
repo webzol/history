@@ -2,7 +2,7 @@
   <image aria-hidden="true" class="paper-bg" src="/assets/paper-bg.jpg" mode="aspectFill"></image>
   <view class="screen" aria-hidden="{{sheet.open || info.open}}">
     <view class="topbar">
-      <text class="brand" aria-role="heading">阅史记</text>
+      <text class="brand" aria-role="heading">历史一页</text>
     </view>
 
     <view class="date">{{dateText}}</view>

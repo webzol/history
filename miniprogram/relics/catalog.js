@@ -441,9 +441,9 @@ function detailPath(id, route) {
 }
 
 function shareMessage(relic, route) {
-  if (!relic) return { title: '阅史记 · 文物', path: LIST_PATH, imageUrl: '/assets/relic-home-ink.png' };
+  if (!relic) return { title: '历史一页 · 文物', path: LIST_PATH, imageUrl: '/assets/relic-home-ink.png' };
   return {
-    title: `阅史记 · ${relic.title}`,
+    title: `历史一页 · ${relic.title}`,
     path: detailPath(relic.id, route),
     imageUrl: detailUrls(relic.id)[0]
   };
