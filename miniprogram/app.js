@@ -5,7 +5,7 @@ const privacy = require('./utils/privacy.js');
 
 App({
   globalData: {
-    appName: '阅史记'
+    appName: '历史一页'
   },
 
   onLaunch() {

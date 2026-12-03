@@ -123,7 +123,7 @@ Page({
     const person = this.data.person;
     return {
       kicker: person ? `人物 · ${person.era || ''}` : '人物',
-      title: person ? person.name : '阅史记',
+      title: person ? person.name : '历史一页',
       desc: person ? person.summary || '' : '',
       img: this.data.headImg || '',
       imgFallback: FALLBACK,
@@ -134,7 +134,7 @@ Page({
   onShareAppMessage() {
     const person = this.data.person;
     return {
-      title: person ? `${person.name} · 阅史记` : '阅史记',
+      title: person ? `${person.name} · 历史一页` : '历史一页',
       path: this.sharePayload().path
     };
   },

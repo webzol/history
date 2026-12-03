@@ -157,7 +157,7 @@ Page({
       info: {
         open: true,
         title: '无障碍阅读',
-        paragraphs: ['在手机设置中开启「旁白」（iPhone）或「TalkBack」（安卓），即可用读屏浏览阅史记的主要页面。']
+        paragraphs: ['在手机设置中开启「旁白」（iPhone）或「TalkBack」（安卓），即可用读屏浏览历史一页的主要页面。']
       }
     });
   },
@@ -216,12 +216,12 @@ Page({
     this.setData({
       info: {
         open: true,
-        title: '关于阅史记',
+        title: '关于历史一页',
         paragraphs: [
           '一页一页读历史。古代史与近现代史并列，史料可追溯。',
           `收录朝代 ${this.data.stats[0].value} · 史事 ${this.data.stats[1].value} · 人物 ${this.data.stats[2].value} · 专题 ${this.data.stats[3].value}。`,
           '素材来源于公开网络，如有侵权请联系我们删除。',
-          '设计开发：@DING　© 2026 阅史记 · 版权所有。'
+          '设计开发：@DING　© 2026 历史一页 · 版权所有。'
         ]
       }
     });
@@ -243,7 +243,7 @@ Page({
   },
 
   onShareAppMessage() {
-    return { title: '阅史记 · 我的', path: '/pages/profile/profile' };
+    return { title: '历史一页 · 我的', path: '/pages/profile/profile' };
   },
 
   onShareTimeline() {

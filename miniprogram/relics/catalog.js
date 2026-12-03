@@ -421,9 +421,9 @@ const LIST_PATH = '/relics/pages/relic-list/relic-list';
 const DETAIL_PATH = '/relics/pages/relic-detail/relic-detail';
 
 function shareMessage(relic) {
-  if (!relic) return { title: '阅史记 · 文物', path: LIST_PATH, imageUrl: '/assets/relic-home-ink.png' };
+  if (!relic) return { title: '历史一页 · 文物', path: LIST_PATH, imageUrl: '/assets/relic-home-ink.png' };
   return {
-    title: `阅史记 · ${relic.title}`,
+    title: `历史一页 · ${relic.title}`,
     path: `${DETAIL_PATH}?id=${encodeURIComponent(relic.id)}`,
     imageUrl: detailUrls(relic.id)[0]
   };

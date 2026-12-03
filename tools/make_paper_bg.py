@@ -1,4 +1,4 @@
-"""Generate the rice-paper background for 史页.
+"""Generate the rice-paper background for 历史一页.
 
 Usage:
     python tools/make_paper_bg.py

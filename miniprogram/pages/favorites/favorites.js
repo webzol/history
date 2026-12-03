@@ -76,7 +76,7 @@ Page({
 
   onShareAppMessage() {
     return {
-      title: '我的收藏 · 阅史记',
+      title: '我的收藏 · 历史一页',
       path: '/pages/favorites/favorites'
     };
   },

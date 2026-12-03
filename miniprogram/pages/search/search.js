@@ -182,7 +182,7 @@ Page({
   },
 
   onShareAppMessage() {
-    return { title: '阅史记 · 搜索', path: '/pages/search/search' };
+    return { title: '历史一页 · 搜索', path: '/pages/search/search' };
   },
 
   onShareTimeline() {
