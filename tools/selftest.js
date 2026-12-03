@@ -2996,7 +2996,7 @@ console.log('== 朋友圈分享 ==');
   rows.length = 0;
   const assets = { '/assets/share-wxacode.png': code, '/assets/seal.png': seal };
   qrshare.paintPoster(ctx, { title: '夏' }, (src) => assets[src]);
-  eq(images[0], [seal, 229 - 27 * 114 / 197, 298, 27 * 114 / 197, 27], '史载印放在名句右侧');
+  eq(images[0], [seal, 229 - 23 * 114 / 197, 291, 23 * 114 / 197, 23], '史载印上移缩小，为落款分隔线留白');
   eq(images[1], [code, 181, 329, 52, 52], '小程序码完整绘入，不裁切或拉伸');
   ok(rows.every((row) => !row.label.includes('扫一扫')), '海报码图下方不显示提示语');
 

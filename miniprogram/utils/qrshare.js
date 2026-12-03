@@ -339,7 +339,7 @@ function washMountains(ctx, top, color, mirrored) {
 }
 
 function drawCloudRule(ctx) {
-  const y = 262;
+  const y = 263;
   const x = W / 2;
   ctx.fillStyle = '#DECAB5';
   ctx.fillRect(36, y, 80, 0.55);
@@ -478,16 +478,18 @@ function paintPoster(ctx, share, getImage = peekImg) {
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.font = '11px ' + KAI;
+  const kickerY = 153;
   const kicker = wrapText(ctx, share.kicker, 144, 1)[0] || '';
   if (kicker) {
     const gap = ctx.measureText(kicker).width / 2 + 9;
     ctx.fillStyle = '#CF9484';
-    ctx.fillRect(W / 2 - gap - 24, 151, 24, 0.5);
-    ctx.fillRect(W / 2 + gap, 151, 24, 0.5);
+    ctx.fillRect(W / 2 - gap - 24, kickerY, 24, 0.5);
+    ctx.fillRect(W / 2 + gap, kickerY, 24, 0.5);
     ctx.fillStyle = CINNABAR;
-    ctx.fillText(kicker, W / 2, 151);
+    ctx.fillText(kicker, W / 2, kickerY);
   }
 
+  const titleY = 187;
   const title = share.title || '历史一页';
   const shortTitle = Array.from(title).length <= 2;
   let size = shortTitle ? 43 : 29;
@@ -501,19 +503,19 @@ function paintPoster(ctx, share, getImage = peekImg) {
     ctx.strokeStyle = 'rgba(173, 136, 98, 0.095)';
     ctx.lineWidth = 7.5;
     ctx.beginPath();
-    ctx.arc(W / 2, 185, 28, -1.05, 4.96);
+    ctx.arc(W / 2, titleY, 25, -1.05, 4.96);
     ctx.stroke();
     ctx.strokeStyle = 'rgba(184, 145, 105, 0.08)';
     ctx.lineWidth = 1.2;
     ctx.beginPath();
-    ctx.arc(W / 2, 185, 32, 1.7, 4.25);
+    ctx.arc(W / 2, titleY, 29, 1.7, 4.25);
     ctx.stroke();
   }
   ctx.fillStyle = INK;
-  titleRows.forEach((row, index) => ctx.fillText(row, W / 2, 185 + (index - (titleRows.length - 1) / 2) * (size + 3)));
+  titleRows.forEach((row, index) => ctx.fillText(row, W / 2, titleY + (index - (titleRows.length - 1) / 2) * (size + 3)));
 
   ctx.font = '12px ' + KAI;
-  drawLines(ctx, share.desc, 178, 2, 224, 18);
+  drawLines(ctx, share.desc, 178, 2, 226, 17);
   drawCloudRule(ctx);
 
   ctx.fillStyle = INK;
@@ -530,13 +532,13 @@ function paintPoster(ctx, share, getImage = peekImg) {
 
   const seal = getImage('/assets/seal.png');
   if (seal && seal.width && seal.height) {
-    const sealH = 27;
+    const sealH = 23;
     const sealW = sealH * seal.width / seal.height;
-    ctx.drawImage(seal, 229 - sealW, 298, sealW, sealH);
+    ctx.drawImage(seal, 229 - sealW, 291, sealW, sealH);
   }
 
   ctx.fillStyle = '#E4D5C5';
-  ctx.fillRect(27.5, 326, 205, 0.55);
+  ctx.fillRect(27.5, 325, 205, 0.55);
   const code = getImage(SHARE_CODE);
   ctx.textAlign = 'left';
   ctx.font = (code ? '9px ' : '9.3px ') + SONG;
