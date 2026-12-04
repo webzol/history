@@ -30,13 +30,19 @@
         <text class="hero-title">{{period.title}}</text>
       </view>
       <text class="p-desc">{{period.desc}}</text>
-    </view>
-
-    <view class="period-again" wx:if="{{randomVisit}}" bindtap="jumpToAnotherPeriod"
-      hover-class="period-again-pressed" hover-stay-time="80"
-      aria-role="button" aria-label="再穿越一次，随机进入另一个时代">
-      <text>再穿越一次</text>
-      <text class="period-again-arrow" aria-hidden="true">›</text>
+      <view class="period-again-row" wx:if="{{randomVisit}}">
+        <view class="period-again" bindtap="jumpToAnotherPeriod"
+          hover-class="period-again-pressed" hover-stay-time="80"
+          aria-role="button" aria-label="再穿越一次，随机进入另一个时代">
+          <view class="period-again-icon" aria-hidden="true">
+            <view class="period-key">
+              <view class="period-key-bow"></view>
+              <view class="period-key-shaft"></view>
+            </view>
+          </view>
+          <text>再穿越一次</text>
+        </view>
+      </view>
     </view>
 
     <view class="body-card" wx:if="{{span}}">

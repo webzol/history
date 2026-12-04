@@ -171,26 +171,44 @@
   color: #5F5A52;
 }
 
+.period-again-row {
+  display: flex;
+  justify-content: center;
+  margin: 23rpx 10rpx 0;
+  padding-top: 19rpx;
+  border-top: 1rpx solid #E8DED0;
+}
+
 .period-again {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 18rpx;
-  box-sizing: border-box;
-  min-height: 104rpx;
-  margin-top: 18rpx;
-  padding: 14rpx 29rpx;
-  border: 1rpx solid rgba(80, 104, 96, 0.16);
-  border-radius: 30rpx;
-  background: #E6EEE8;
-  color: #30483D;
+  justify-content: center;
+  gap: 9rpx;
+  min-height: 44px;
+  padding: 8rpx 29rpx 8rpx 23rpx;
+  border: 1rpx solid rgba(166, 128, 76, 0.36);
+  border-radius: 52rpx;
+  background: linear-gradient(180deg, #FCF8F0, #F1E8DD);
+  color: #644C32;
   font-family: "Songti SC", "STSong", "SimSun", serif;
   font-size: calc(28rpx * var(--fs, 1));
   line-height: 1.35;
 }
 
-.period-again-pressed { background: #DCE7DF; }
-.period-again-arrow { font-size: 35rpx; }
+.period-again-pressed { background: #EBDFD1; }
+
+.period-again-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 43rpx;
+  height: 40rpx;
+}
+
+.period-again-icon .period-key {
+  flex: 0 0 64rpx;
+  transform: rotate(-34deg) scale(0.68);
+}
 
 .body-card {
   margin-top: 22rpx;

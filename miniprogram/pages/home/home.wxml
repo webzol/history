@@ -93,9 +93,9 @@
     catchtouchmove="movePeriodPortalTouch" bindtouchend="endPeriodPortalTouch" bindtouchcancel="endPeriodPortalTouch"
     hover-class="period-portal-pressed" hover-stay-time="80"
     aria-role="button" aria-label="朝代任意门，随机穿越一个时代">
-    <view class="period-portal-key" aria-hidden="true">
-      <view class="period-portal-bow"></view>
-      <view class="period-portal-shaft"></view>
+    <view class="period-key" aria-hidden="true">
+      <view class="period-key-bow"></view>
+      <view class="period-key-shaft"></view>
     </view>
     <text class="period-portal-label">穿越</text>
   </view>
