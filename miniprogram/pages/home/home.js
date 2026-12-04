@@ -26,6 +26,7 @@ Page({
   },
 
   onShow() {
+    this.periodJumpPending = false;
     this.setTab();
     font.apply(this);
     this.apply();
@@ -95,6 +96,22 @@ Page({
     wx.navigateTo({
       url: '/relics/pages/relic-list/relic-list',
       fail: () => wx.showToast({ title: '文物加载失败，请重试', icon: 'none' })
+    });
+  },
+
+  jumpToPeriod() {
+    if (this.periodJumpPending) return;
+    const period = hd.pickPeriod(this.lastJumpedPeriod) || hd.pickPeriod();
+    if (!period) return;
+
+    this.periodJumpPending = true;
+    wx.navigateTo({
+      url: `/pages/period/period?id=${encodeURIComponent(period.id)}&random=1`,
+      success: () => { this.lastJumpedPeriod = period.id; },
+      fail: () => {
+        this.periodJumpPending = false;
+        wx.showToast({ title: '暂时无法穿越，请重试', icon: 'none' });
+      }
     });
   },
 

@@ -33,6 +33,11 @@ function get() {
   return current;
 }
 
+function pickPeriod(excludeId) {
+  const periods = get().periods.filter((period) => period && period.id && period.id !== excludeId);
+  return periods[Math.floor(Math.random() * periods.length)];
+}
+
 // 订阅数据热替换；若当前已是远端数据，注册即同步一次
 function subscribe(fn) {
   if (typeof fn !== 'function') return;
@@ -91,6 +96,7 @@ function refresh(cb, opts) {
 
 module.exports = {
   get,
+  pickPeriod,
   subscribe,
   refresh,
   valid

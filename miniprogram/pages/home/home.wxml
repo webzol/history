@@ -44,6 +44,18 @@
       <text class="relic-entry-arrow" aria-hidden="true">›</text>
     </view>
 
+    <view class="period-portal" bindtap="jumpToPeriod" hover-class="period-portal-pressed" hover-stay-time="80"
+      aria-role="button" aria-label="朝代任意门，随机进入一个时代">
+      <view class="period-portal-icon" aria-hidden="true">
+        <view class="period-portal-door"></view>
+      </view>
+      <view class="period-portal-copy">
+        <text class="period-portal-title">朝代任意门</text>
+        <text class="period-portal-desc">随机进入一个时代</text>
+      </view>
+      <text class="period-portal-arrow" aria-hidden="true">›</text>
+    </view>
+
     <view class="tih" wx:if="{{tih.length}}">
       <view class="tih-head">
         <text class="tih-title" aria-role="heading">历史上的今天</text>

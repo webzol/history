@@ -46,6 +46,7 @@ Page({
     events: [],
     span: '',
     seal: '',
+    randomVisit: false,
     fontClass: 'm',
     share: { open: false }
   },
@@ -54,7 +55,9 @@ Page({
     share.enableMenu();
     font.apply(this);
     // 太阳码扫码进入：options 只有 scene，mergeScene 解出 id（普通跳转原样透传）
-    this.curId = wxacode.mergeScene(options || {}).id;
+    const route = wxacode.mergeScene(options || {});
+    this.curId = route.id;
+    if (route.random === '1') this.setData({ randomVisit: true });
     this.apply(true);
     hd.refresh((changed) => {
       if (changed) this.apply(false);
@@ -121,6 +124,24 @@ Page({
   goBack() {
     wx.navigateBack({
       fail: () => wx.switchTab({ url: '/pages/home/home' })
+    });
+  },
+
+  jumpToAnotherPeriod() {
+    if (this.periodJumpPending) return;
+    const period = hd.pickPeriod(this.curId);
+    if (!period) {
+      wx.showToast({ title: '暂无其他时代', icon: 'none' });
+      return;
+    }
+
+    this.periodJumpPending = true;
+    wx.redirectTo({
+      url: `/pages/period/period?id=${encodeURIComponent(period.id)}&random=1`,
+      fail: () => {
+        this.periodJumpPending = false;
+        wx.showToast({ title: '暂时无法穿越，请重试', icon: 'none' });
+      }
     });
   },
 

@@ -32,6 +32,13 @@
       <text class="p-desc">{{period.desc}}</text>
     </view>
 
+    <view class="period-again" wx:if="{{randomVisit}}" bindtap="jumpToAnotherPeriod"
+      hover-class="period-again-pressed" hover-stay-time="80"
+      aria-role="button" aria-label="再穿越一次，随机进入另一个时代">
+      <text>再穿越一次</text>
+      <text class="period-again-arrow" aria-hidden="true">›</text>
+    </view>
+
     <view class="body-card" wx:if="{{span}}">
       <view class="para">
         <text>{{span}}，共录史事 {{events.length}} 条；点击下方条目可看正文与史料。</text>

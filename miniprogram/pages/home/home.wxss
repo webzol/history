@@ -185,6 +185,73 @@
 .relic-entry-arrow { color: #6D645A; font-size: 36rpx; }
 .relic-entry-pressed { background: #EBDFD1; }
 
+.period-portal {
+  display: flex;
+  align-items: center;
+  gap: 19rpx;
+  box-sizing: border-box;
+  min-height: 114rpx;
+  margin-top: 16rpx;
+  padding: 16rpx 23rpx 16rpx 25rpx;
+  border: 1rpx solid rgba(80, 104, 96, 0.16);
+  border-radius: 34rpx;
+  background: linear-gradient(110deg, #E4ECE6, #F1F1E8 78%);
+}
+
+.period-portal-pressed { background: #DCE7DF; }
+
+.period-portal-icon {
+  flex: 0 0 69rpx;
+  height: 69rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 23rpx;
+  background: rgba(252, 251, 248, 0.76);
+}
+
+.period-portal-door {
+  position: relative;
+  width: 29rpx;
+  height: 38rpx;
+  border: 2rpx solid #536D62;
+  border-radius: 4rpx 4rpx 0 0;
+  background: linear-gradient(90deg, transparent 47%, #536D62 47%, #536D62 53%, transparent 53%);
+}
+
+.period-portal-door::before,
+.period-portal-door::after {
+  content: "";
+  position: absolute;
+  left: -7rpx;
+  right: -7rpx;
+  height: 2rpx;
+  background: #536D62;
+}
+
+.period-portal-door::before { top: -6rpx; }
+.period-portal-door::after { bottom: -2rpx; }
+
+.period-portal-copy { flex: 1; min-width: 0; }
+.period-portal-title,
+.period-portal-desc { display: block; }
+
+.period-portal-title {
+  color: #1F1D19;
+  font-family: "Songti SC", "STSong", "SimSun", serif;
+  font-size: calc(32rpx * var(--fs, 1));
+  line-height: 1.3;
+}
+
+.period-portal-desc {
+  margin-top: 6rpx;
+  color: #4E625A;
+  font-size: calc(22rpx * var(--fs, 1));
+  line-height: 1.35;
+}
+
+.period-portal-arrow { color: #536D62; font-size: 36rpx; }
+
 /* 「历史上的今天」——60s API 实时板块 */
 .tih {
   margin-top: 34rpx;

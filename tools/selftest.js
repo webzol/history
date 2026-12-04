@@ -656,6 +656,30 @@ console.log('== 首页 ==');
   tap(p, 'onSheetItem', { index: mingIdx });
   eq(last('navigateTo').url, '/pages/period/period?id=ming', '朝代弹层含明代并正确跳转');
 
+  resetWifiStack();
+  tap(p, 'jumpToPeriod');
+  const arrival = new URL(last('navigateTo').url, 'https://history.test');
+  const arrivalId = arrival.searchParams.get('id');
+  eq(arrival.pathname, '/pages/period/period', '朝代任意门直达朝代详情');
+  ok(history.periods.some((period) => period.id === arrivalId), '任意门抽取已收录的时代');
+  const randomPeriod = instantiate({ ...pages.period, data: structuredClone(pages.period.data) }, 'period');
+  randomPeriod.onLoad(Object.fromEntries(arrival.searchParams));
+  eq(randomPeriod.data.period.id, arrivalId, '随机到达页展示正确的时代');
+  eq(randomPeriod.data.randomVisit, true, '随机到达页显示再穿越入口');
+  tap(randomPeriod, 'jumpToAnotherPeriod');
+  const next = new URL(last('redirectTo').url, 'https://history.test');
+  ok(next.searchParams.get('id') !== arrivalId, '再次穿越排除当前时代');
+  eq(next.searchParams.get('random'), '1', '继续穿越保留随机入口');
+  eq(navStack.length, 2, '继续穿越替换当前详情，返回直达首页');
+  eq(randomPeriod.onShareAppMessage().path, `/pages/period/period?id=${arrivalId}`, '随机到达仍分享普通朝代详情');
+  tap(randomPeriod, 'goBack');
+  p.onShow();
+  tap(p, 'jumpToPeriod');
+  ok(new URL(last('navigateTo').url, 'https://history.test').searchParams.get('id') !== arrivalId,
+    '返回首页后再次抽取排除前一次首页目的地');
+  resetWifiStack();
+  p.onShow();
+
   tap(p, 'onHeroTap');
   const heroUrl = last('navigateTo').url;
   ok(new RegExp(`event\\.js?id=${p.data.hero.eventId}`.replace('.', '\\.').replace(/\./g, '.')).test(heroUrl) || heroUrl.indexOf(p.data.hero.eventId) >= 0,
