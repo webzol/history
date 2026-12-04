@@ -27,10 +27,8 @@ view, text, image {
   width: 33rpx;
   height: 32rpx;
   box-sizing: border-box;
-  border: 5rpx solid #866442;
+  border: 4rpx solid #866442;
   border-radius: 48% 48% 41% 41%;
-  background: #FAF3E6;
-  box-shadow: inset 0 0 0 1rpx #B8976D;
 }
 
 .period-key-shaft {

@@ -199,15 +199,14 @@
   align-items: center;
   justify-content: center;
   gap: 4rpx;
-  border: 1rpx solid #B7A48A;
-  border-radius: 36rpx;
-  background: linear-gradient(145deg, #FCFBF8 10%, #F0E4D3 100%);
-  box-shadow: inset 0 0 0 4rpx rgba(255, 253, 247, 0.72), 0 7rpx 22rpx rgba(83, 58, 33, 0.19);
+  border-radius: 38rpx;
+  background: linear-gradient(145deg, #FCFBF8, #F3EBDE);
+  box-shadow: 0 8rpx 24rpx rgba(90, 70, 50, 0.12);
   color: #563A25;
 }
 
 .period-portal-pressed,
-.period-portal-dragging { background: #EEE0CB; }
+.period-portal-dragging { background: #F1E8DD; }
 
 .period-portal-label {
   font-family: "Songti SC", "STSong", "SimSun", serif;

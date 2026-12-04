@@ -186,16 +186,15 @@
   gap: 9rpx;
   min-height: 44px;
   padding: 8rpx 29rpx 8rpx 23rpx;
-  border: 1rpx solid rgba(166, 128, 76, 0.36);
   border-radius: 52rpx;
-  background: linear-gradient(180deg, #FCF8F0, #F1E8DD);
+  background: #F4EDE3;
   color: #644C32;
   font-family: "Songti SC", "STSong", "SimSun", serif;
   font-size: calc(28rpx * var(--fs, 1));
   line-height: 1.35;
 }
 
-.period-again-pressed { background: #EBDFD1; }
+.period-again-pressed { background: #EEE3D6; }
 
 .period-again-icon {
   display: flex;
