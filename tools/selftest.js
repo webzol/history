@@ -2114,6 +2114,11 @@ console.log('== 文物分包 ==');
 
   // 列表页：分类首屏（head 计数/封面秒出）→ 分类内网格 → 筛选/分页
   const list = pages['relic-list'];
+  const listCard = list.onShareAppMessage();
+  eq(listCard.path, '/relics/pages/relic-list/relic-list', '文物列表好友分享直达目录');
+  eq(listCard.imageUrl, '/relics/assets/share-cover.jpg', '文物列表好友分享使用横版封面');
+  ok(imgOk(listCard.imageUrl), '文物分享封面位于分包内');
+  eq(list.onShareTimeline().imageUrl, listCard.imageUrl, '文物列表朋友圈复用横版封面');
   const originalLoadIndex = relicData.loadIndex;
   relicData.loadIndex = () => {};
   list.onLoad();
