@@ -657,7 +657,7 @@ console.log('== 首页 ==');
   eq(last('navigateTo').url, '/pages/period/period?id=ming', '朝代弹层含明代并正确跳转');
 
   resetWifiStack();
-  tap(p, 'jumpToPeriod');
+  tap(p, 'onPeriodPortalTap');
   const arrival = new URL(last('navigateTo').url, 'https://history.test');
   const arrivalId = arrival.searchParams.get('id');
   eq(arrival.pathname, '/pages/period/period', '朝代任意门直达朝代详情');
@@ -674,11 +674,49 @@ console.log('== 首页 ==');
   eq(randomPeriod.onShareAppMessage().path, `/pages/period/period?id=${arrivalId}`, '随机到达仍分享普通朝代详情');
   tap(randomPeriod, 'goBack');
   p.onShow();
-  tap(p, 'jumpToPeriod');
+  tap(p, 'onPeriodPortalTap');
   ok(new URL(last('navigateTo').url, 'https://history.test').searchParams.get('id') !== arrivalId,
     '返回首页后再次抽取排除前一次首页目的地');
   resetWifiStack();
   p.onShow();
+
+  const makePortalHome = () => instantiate({ ...pages.home, data: structuredClone(pages.home.data) }, 'home');
+  const makeTouch = (clientX, clientY) => ({ touches: [{ identifier: 0, clientX, clientY }] });
+  wx.getWindowInfo = () => ({
+    windowWidth: 375, windowHeight: 812, screenHeight: 812, statusBarHeight: 44,
+    safeArea: { left: 0, right: 375, top: 44, bottom: 778 }
+  });
+  try {
+    const portalHome = makePortalHome();
+    portalHome.onLoad();
+    const point = { ...portalHome.periodPortalPoint };
+    eq(point, { x: 308, y: 645 }, '悬浮钥匙默认停在底栏上方');
+    portalHome.startPeriodPortalTouch(makeTouch(330, 670));
+    portalHome.movePeriodPortalTouch(makeTouch(332, 672));
+    eq(portalHome.periodPortalPoint, point, '轻微手抖不移动钥匙');
+    portalHome.movePeriodPortalTouch(makeTouch(-50, -80));
+    eq(portalHome.periodPortalPoint, { x: 11, y: 88 }, '拖到屏外时限制在胶囊下的可用区域');
+    portalHome.endPeriodPortalTouch({ touches: [] });
+    eq(storage.shige_period_portal, { x: 0, y: 0 }, '拖动结束保存相对位置');
+    portalHome.onPeriodPortalTap();
+    eq(navStack.length, 1, '拖动结束不会误触穿越');
+
+    const reopened = makePortalHome();
+    reopened.onLoad();
+    eq(reopened.periodPortalPoint, { x: 11, y: 88 }, '重开首页恢复钥匙位置');
+    wx.getWindowInfo = () => ({ windowWidth: 320, windowHeight: 640 });
+    reopened.onResize();
+    ok(reopened.periodPortalPoint.x < 11 && reopened.periodPortalPoint.y < 88, '窗口变化后重新按可用区域定位');
+
+    portalHome.startPeriodPortalTouch(makeTouch(34, 108));
+    portalHome.endPeriodPortalTouch({ touches: [] });
+    portalHome.onPeriodPortalTap();
+    eq(navStack.length, 2, '拖完后重新轻点可以穿越');
+  } finally {
+    delete wx.getWindowInfo;
+    delete storage.shige_period_portal;
+    resetWifiStack();
+  }
 
   tap(p, 'onHeroTap');
   const heroUrl = last('navigateTo').url;

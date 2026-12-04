@@ -186,71 +186,77 @@
 .relic-entry-pressed { background: #EBDFD1; }
 
 .period-portal {
-  display: flex;
-  align-items: center;
-  gap: 19rpx;
+  position: fixed;
+  z-index: 9;
+  right: 22rpx;
+  bottom: 146rpx;
+  bottom: calc(146rpx + env(safe-area-inset-bottom));
+  width: 112rpx;
+  height: 120rpx;
   box-sizing: border-box;
-  min-height: 114rpx;
-  margin-top: 16rpx;
-  padding: 16rpx 23rpx 16rpx 25rpx;
-  border: 1rpx solid rgba(80, 104, 96, 0.16);
-  border-radius: 34rpx;
-  background: linear-gradient(110deg, #E4ECE6, #F1F1E8 78%);
-}
-
-.period-portal-pressed { background: #DCE7DF; }
-
-.period-portal-icon {
-  flex: 0 0 69rpx;
-  height: 69rpx;
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-  border-radius: 23rpx;
-  background: rgba(252, 251, 248, 0.76);
+  gap: 4rpx;
+  border: 1rpx solid #B7A48A;
+  border-radius: 36rpx;
+  background: linear-gradient(145deg, #FCFBF8 10%, #F0E4D3 100%);
+  box-shadow: inset 0 0 0 4rpx rgba(255, 253, 247, 0.72), 0 7rpx 22rpx rgba(83, 58, 33, 0.19);
+  color: #563A25;
 }
 
-.period-portal-door {
+.period-portal-pressed,
+.period-portal-dragging { background: #EEE0CB; }
+
+.period-portal-key {
   position: relative;
-  width: 29rpx;
-  height: 38rpx;
-  border: 2rpx solid #536D62;
-  border-radius: 4rpx 4rpx 0 0;
-  background: linear-gradient(90deg, transparent 47%, #536D62 47%, #536D62 53%, transparent 53%);
+  width: 64rpx;
+  height: 48rpx;
+  transform: translateY(1rpx) rotate(-34deg);
 }
 
-.period-portal-door::before,
-.period-portal-door::after {
+.period-portal-bow {
+  position: absolute;
+  left: 4rpx;
+  top: 8rpx;
+  width: 33rpx;
+  height: 32rpx;
+  box-sizing: border-box;
+  border: 5rpx solid #866442;
+  border-radius: 48% 48% 41% 41%;
+  background: #FAF3E6;
+  box-shadow: inset 0 0 0 1rpx #B8976D;
+}
+
+.period-portal-shaft {
+  position: absolute;
+  left: 34rpx;
+  top: 21rpx;
+  width: 28rpx;
+  height: 7rpx;
+  border-radius: 2rpx 3rpx 0 2rpx;
+  background: #866442;
+}
+
+.period-portal-shaft::before,
+.period-portal-shaft::after {
   content: "";
   position: absolute;
-  left: -7rpx;
-  right: -7rpx;
-  height: 2rpx;
-  background: #536D62;
+  top: 4rpx;
+  width: 6rpx;
+  border-radius: 0 0 2rpx 2rpx;
+  background: #866442;
 }
 
-.period-portal-door::before { top: -6rpx; }
-.period-portal-door::after { bottom: -2rpx; }
+.period-portal-shaft::before { right: 0; height: 12rpx; }
+.period-portal-shaft::after { right: 11rpx; height: 9rpx; }
 
-.period-portal-copy { flex: 1; min-width: 0; }
-.period-portal-title,
-.period-portal-desc { display: block; }
-
-.period-portal-title {
-  color: #1F1D19;
+.period-portal-label {
   font-family: "Songti SC", "STSong", "SimSun", serif;
-  font-size: calc(32rpx * var(--fs, 1));
-  line-height: 1.3;
+  font-size: calc(21rpx * var(--fs, 1));
+  line-height: 1.15;
 }
-
-.period-portal-desc {
-  margin-top: 6rpx;
-  color: #4E625A;
-  font-size: calc(22rpx * var(--fs, 1));
-  line-height: 1.35;
-}
-
-.period-portal-arrow { color: #536D62; font-size: 36rpx; }
 
 /* 「历史上的今天」——60s API 实时板块 */
 .tih {

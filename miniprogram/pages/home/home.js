@@ -5,6 +5,16 @@ const font = require('../../utils/font.js');
 const share = require('../../utils/share.js');
 
 const SHARE_TITLE = '历史一页 · 一页一页读历史';
+// 与 .period-portal 的尺寸和默认边距一致，坐标限定在胶囊下、底栏上。
+const PORTAL_WIDTH = 112;
+const PORTAL_HEIGHT = 120;
+const PORTAL_EDGE = 22;
+const PORTAL_BOTTOM = 146;
+const PORTAL_DRAG_THRESHOLD = 7;
+
+function clamp(value, min, max) {
+  return Math.min(max, Math.max(min, value));
+}
 
 Page({
   data: {
@@ -18,11 +28,20 @@ Page({
     tihDate: '',
     sheet: { open: false, title: '', list: [] },
     info: { open: false, title: '', paragraphs: [] },
+    periodPortalStyle: '',
+    periodPortalDragging: false,
     fontClass: 'm'
   },
 
   onLoad() {
     share.enableMenu();
+    this.periodPortalPosition = store.getPeriodPortalPosition() || { x: 1, y: 1 };
+    this.layoutPeriodPortal();
+  },
+
+  onResize() {
+    this.endPeriodPortalTouch();
+    this.layoutPeriodPortal();
   },
 
   onShow() {
@@ -97,6 +116,80 @@ Page({
       url: '/relics/pages/relic-list/relic-list',
       fail: () => wx.showToast({ title: '文物加载失败，请重试', icon: 'none' })
     });
+  },
+
+  layoutPeriodPortal() {
+    const windowInfo = wx.getWindowInfo ? wx.getWindowInfo() : wx.getSystemInfoSync?.();
+    if (!windowInfo?.windowWidth || !windowInfo.windowHeight) return;
+    const { windowWidth, windowHeight, screenWidth, screenHeight, statusBarHeight, safeArea } = windowInfo;
+    const unit = windowWidth / 750;
+    const left = Math.max(PORTAL_EDGE * unit, safeArea?.left || 0);
+    const top = Math.max(104 * unit, (statusBarHeight || 0) + 44, safeArea?.top || 0);
+    const rightInset = safeArea ? Math.max(0, (screenWidth || windowWidth) - safeArea.right) : 0;
+    const bottomInset = safeArea ? Math.max(0, (screenHeight || windowHeight) - safeArea.bottom) : 0;
+    const right = Math.max(left, windowWidth - rightInset - (PORTAL_WIDTH + PORTAL_EDGE) * unit);
+    const bottom = Math.max(top, windowHeight - bottomInset - (PORTAL_HEIGHT + PORTAL_BOTTOM) * unit);
+    this.periodPortalBounds = { left, top, right, bottom };
+    const position = this.periodPortalPosition;
+    this.placePeriodPortal(left + position.x * (right - left), top + position.y * (bottom - top));
+  },
+
+  placePeriodPortal(x, y) {
+    const { left, top, right, bottom } = this.periodPortalBounds;
+    const point = { x: clamp(x, left, right), y: clamp(y, top, bottom) };
+    this.periodPortalPoint = point;
+    const style = `left:${point.x.toFixed(1)}px;top:${point.y.toFixed(1)}px;right:auto;bottom:auto;`;
+    if (style !== this.data.periodPortalStyle) this.setData({ periodPortalStyle: style });
+  },
+
+  startPeriodPortalTouch(e) {
+    const touch = e.touches[0];
+    if (!this.periodPortalPoint || e.touches.length !== 1) return;
+    this.periodPortalIgnoreTapUntil = 0;
+    this.periodPortalTouch = {
+      id: touch.identifier,
+      startX: touch.clientX,
+      startY: touch.clientY,
+      origin: this.periodPortalPoint,
+      moved: false
+    };
+  },
+
+  movePeriodPortalTouch(e) {
+    const drag = this.periodPortalTouch;
+    if (!drag) return;
+    const touch = e.touches.find((item) => item.identifier === drag.id);
+    if (!touch) return;
+    const dx = touch.clientX - drag.startX;
+    const dy = touch.clientY - drag.startY;
+    if (!drag.moved) {
+      if (Math.hypot(dx, dy) < PORTAL_DRAG_THRESHOLD) return;
+      drag.moved = true;
+      this.setData({ periodPortalDragging: true });
+    }
+    this.placePeriodPortal(drag.origin.x + dx, drag.origin.y + dy);
+  },
+
+  endPeriodPortalTouch(e) {
+    const drag = this.periodPortalTouch;
+    if (!drag || e?.touches?.some((touch) => touch.identifier === drag.id)) return;
+    this.periodPortalTouch = null;
+    if (!drag.moved) return;
+    this.periodPortalIgnoreTapUntil = Date.now() + 350;
+    this.setData({ periodPortalDragging: false });
+    const { left, top, right, bottom } = this.periodPortalBounds;
+    const { x, y } = this.periodPortalPoint;
+    const position = {
+      x: right > left ? (x - left) / (right - left) : this.periodPortalPosition.x,
+      y: bottom > top ? (y - top) / (bottom - top) : this.periodPortalPosition.y
+    };
+    this.periodPortalPosition = position;
+    store.setPeriodPortalPosition(position);
+  },
+
+  onPeriodPortalTap() {
+    if (this.periodPortalTouch?.moved || Date.now() < this.periodPortalIgnoreTapUntil) return;
+    this.jumpToPeriod();
   },
 
   jumpToPeriod() {

@@ -81,6 +81,18 @@ function setFontKey(key) {
   return v;
 }
 
+const KEY_PERIOD_PORTAL = 'shige_period_portal';
+
+function getPeriodPortalPosition() {
+  const position = load(KEY_PERIOD_PORTAL);
+  return [position.x, position.y].every((value) => Number.isFinite(value) && value >= 0 && value <= 1)
+    ? position : null;
+}
+
+function setPeriodPortalPosition(position) {
+  save(KEY_PERIOD_PORTAL, position);
+}
+
 function setPendingTimelineMode(mode) {
   save(KEY_TAB_PARAMS, { timelineMode: mode || 'ancient' });
 }
@@ -105,5 +117,7 @@ module.exports = {
   setPendingTimelineMode,
   popPendingTimelineMode,
   getFontKey,
-  setFontKey
+  setFontKey,
+  getPeriodPortalPosition,
+  setPeriodPortalPosition
 };
